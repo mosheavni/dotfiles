@@ -33,17 +33,8 @@ function M.pick_script_cmd(file_name)
     vim.notify('No scripts found in ' .. vim.fs.basename(file_name), vim.log.levels.WARN, { title = 'run-buffer' })
     return nil
   end
-  if #options == 1 then
-    return 'npm run ' .. options[1].value
-  end
-  local labels = vim.tbl_map(function(option)
-    return option.text
-  end, options)
-  local idx = vim.fn.inputlist(labels)
-  if idx <= 0 then
-    return nil
-  end
-  return 'npm run ' .. options[idx].value
+  local script = utils.pick_option(options)
+  return script and ('npm run ' .. script)
 end
 
 ---@type RunHandler

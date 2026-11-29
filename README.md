@@ -19,13 +19,15 @@
 - [Usage](#usage)
 - [Usage (just NVIM)](#usage-just-nvim)
 - [Additional stuff](#additional-stuff)
+- [AI / Claude Code Skills](#ai--claude-code-skills)
 - [Vimium (Chrome)](#vimium-chrome)
 - [GitHub notifications on macOS](#github-notifications-on-macos)
 - [Troubleshooting](#troubleshooting)
+  - [Reinstalling all packages](#reinstalling-all-packages)
   - [Remove TreeSitter parsers](#remove-treesitter-parsers)
 
 > Repository layout and file-placement conventions are documented in
-> [CLAUDE.md](CLAUDE.md) (Architecture ▸ Stow Package Structure).
+> [CLAUDE.md](CLAUDE.md) (Where new files go).
 
 ## Usage
 
@@ -81,7 +83,7 @@
 
 ## Usage (just NVIM)
 
-> Install requires Neovim 0.10+. Always review the code before installing a configuration.
+> Requires Neovim nightly (0.13-dev): plugins are installed by the built-in `vim.pack`. Always review the code before installing a configuration.
 
 Clone the repository and install the plugins:
 
@@ -103,7 +105,7 @@ NVIM_APPNAME=mosheavni/dotfiles/nvim/.config/nvim nvim
 
 - Change clipy (for snippets) and maccy (for clipboard) shortcuts, and load snippets
 
-- Mac App Store apps (Magnet, OneNote) install via `brew bundle` — sign into the App Store first
+- Mac App Store apps (the `mas` entries in the `Brewfile`) install via `brew bundle` — sign into the App Store first
 
 ## AI / Claude Code Skills
 

@@ -4,20 +4,8 @@
 # per-client entries to Claude Code and Copilot CLI after each change.
 set -euo pipefail
 
-# Resolve the real script location — invoked via the stowed symlink in
-# ~/.local/bin, and BASH_SOURCE doesn't follow symlinks on its own.
-resolve_script_dir() {
-  local src="${BASH_SOURCE[0]}"
-  while [ -h "$src" ]; do
-    local dir
-    dir="$(cd -P "$(dirname "$src")" && pwd)"
-    src="$(readlink "$src")"
-    [[ "$src" != /* ]] && src="$dir/$src"
-  done
-  cd -P "$(dirname "$src")" && pwd
-}
-
-SCRIPT_DIR="$(resolve_script_dir)"
+# Invoked via the stowed symlink in ~/.local/bin; BASH_SOURCE doesn't follow symlinks.
+SCRIPT_DIR="$(dirname "$(realpath "${BASH_SOURCE[0]}")")"
 AI_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 SERVERS_JSON="$AI_DIR/.config/mcphub/servers.json"
 SYNC_SCRIPT="$AI_DIR/sync-ai-config.sh"
@@ -49,6 +37,11 @@ colorize_status() {
   fi
 }
 
+pause() {
+  read -n 1 -s -r -p "Press any key to continue..."
+  echo
+}
+
 write_atomically() {
   printf '%s\n' "$1" >"${SERVERS_JSON}.tmp"
   mv "${SERVERS_JSON}.tmp" "$SERVERS_JSON"
@@ -64,8 +57,7 @@ sync_now() {
   if [[ -n "$output" ]]; then
     echo "$output"
     echo
-    read -n 1 -s -r -p "Press any key to continue..."
-    echo
+    pause
   fi
 }
 
@@ -166,61 +158,66 @@ delete_server() {
   sync_now
 }
 
-list_tools() {
-  # Only stdio (command-based) servers are supported: we speak MCP directly
-  # over the process's own stdin/stdout. Remote/url servers would need an
-  # HTTP+auth handshake per server (OAuth for atlassian, bearer tokens for
-  # others) which isn't worth the complexity here — use the actual client's
-  # /mcp view for those.
-  local name="$1"
-  local kind
+# Start a stdio server as the MCP_SRV coprocess and send `initialize`.
+# Only stdio (command-based) servers are supported: we speak MCP directly over
+# the process's own stdin/stdout. Remote/url servers would need an HTTP+auth
+# handshake per server — use the actual client's /mcp view for those.
+# A coprocess (rather than a pipe) holds stdin open: some servers (e.g.
+# aws-knowledge-mcp-server) exit on EOF before answering queued requests.
+mcp_start() { # mcp_start <name> <feature label>; returns 1 for non-stdio servers
+  local name="$1" kind
   kind="$(kind_of "$name")"
-
   if [[ "$kind" != "stdio" ]]; then
-    gum style --foreground 214 "\"$name\" is a $kind server — tool listing only supports stdio (command-based) servers right now."
-    read -n 1 -s -r -p "Press any key to continue..."
-    echo
-    return 0
+    gum style --foreground 214 "\"$name\" is a $kind server — $2 only supports stdio (command-based) servers right now."
+    pause
+    return 1
   fi
 
   local command
   command="$(jq -r --arg n "$name" '.mcpServers[$n].command' "$SERVERS_JSON")"
-  local -a args=()
+  local -a args=() env_args=()
   mapfile -t args < <(jq -r --arg n "$name" '.mcpServers[$n].args[]?' "$SERVERS_JSON")
-  local -a env_args=()
   mapfile -t env_args < <(jq -r --arg n "$name" '.mcpServers[$n].env // {} | to_entries[] | "\(.key)=\(.value)"' "$SERVERS_JSON")
 
   gum style --foreground 99 "Connecting to $name..."
-
-  # Some servers (e.g. aws-knowledge-mcp-server, a fastmcp proxy to a remote
-  # HTTP endpoint) need real time to process queued requests — if stdin
-  # closes (EOF) before they get to tools/list, they exit having only
-  # answered initialize. A coprocess lets us hold stdin open and read
-  # responses as they arrive, stopping as soon as we see the tools/list
-  # reply instead of guessing a fixed sleep that'd needlessly slow down
-  # every fast local server too.
-  local raw="" line found=0
-  local deadline=$((SECONDS + 20))
   coproc MCP_SRV { timeout 25 env "${env_args[@]}" "$command" "${args[@]}" 2>/dev/null; }
+  printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"mcp-manager","version":"1.0"}}}' >&"${MCP_SRV[1]}"
+}
+
+mcp_stop() {
+  local mcp_srv_write_fd="${MCP_SRV[1]}"
+  exec {mcp_srv_write_fd}>&-
+  kill "$MCP_SRV_PID" 2>/dev/null || true
+  wait "$MCP_SRV_PID" 2>/dev/null || true
+}
+
+mcp_no_response() {
+  gum style --foreground 196 "No response from \"$1\" (timed out, or it failed to start — check its command/env)."
+  pause
+}
+
+list_tools() {
+  local name="$1"
+  mcp_start "$name" "tool listing" || return 0
+
+  # Read responses as they arrive and stop at the tools/list reply, instead of
+  # guessing a fixed sleep that would slow down every fast local server.
+  local line found=0
+  local deadline=$((SECONDS + 20))
   {
-    printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"mcp-manager","version":"1.0"}}}'
     printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
     printf '%s\n' '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
   } >&"${MCP_SRV[1]}"
 
   while [ "$SECONDS" -lt "$deadline" ]; do
     if IFS= read -r -t 1 -u "${MCP_SRV[0]}" line; then
-      raw+="$line"$'\n'
       if jq -e 'select(.id == 2)' >/dev/null 2>&1 <<<"$line"; then
         found=1
         break
       fi
     fi
   done
-  local mcp_srv_write_fd="${MCP_SRV[1]}"
-  exec {mcp_srv_write_fd}>&-
-  kill "$MCP_SRV_PID" 2>/dev/null || true
-  wait "$MCP_SRV_PID" 2>/dev/null || true
+  mcp_stop
 
   local tool_tsv
   if [ "$found" = 1 ]; then
@@ -236,9 +233,7 @@ list_tools() {
   fi
 
   if [[ -z "$tool_tsv" ]]; then
-    gum style --foreground 196 "No response from \"$name\" (timed out, or it failed to start — check its command/env)."
-    read -n 1 -s -r -p "Press any key to continue..."
-    echo
+    mcp_no_response "$name"
     return 0
   fi
 
@@ -268,35 +263,13 @@ list_tools() {
 }
 
 server_info() {
-  # Server identity/capabilities from the initialize response (effectively
-  # free — we already need this handshake for anything else), plus
-  # resources/prompts if — and only if — the server's own capabilities say
-  # it has them, to avoid a pointless extra round-trip on tools-only servers.
+  # Server identity/capabilities from the initialize response, plus
+  # resources/prompts only if the server's own capabilities say it has them,
+  # to avoid a pointless extra round-trip on tools-only servers.
   local name="$1"
-  local kind
-  kind="$(kind_of "$name")"
-
-  if [[ "$kind" != "stdio" ]]; then
-    gum style --foreground 214 "\"$name\" is a $kind server — server info only supports stdio (command-based) servers right now."
-    read -n 1 -s -r -p "Press any key to continue..."
-    echo
-    return 0
-  fi
-
-  local command
-  command="$(jq -r --arg n "$name" '.mcpServers[$n].command' "$SERVERS_JSON")"
-  local -a args=()
-  mapfile -t args < <(jq -r --arg n "$name" '.mcpServers[$n].args[]?' "$SERVERS_JSON")
-  local -a env_args=()
-  mapfile -t env_args < <(jq -r --arg n "$name" '.mcpServers[$n].env // {} | to_entries[] | "\(.key)=\(.value)"' "$SERVERS_JSON")
-
-  gum style --foreground 99 "Connecting to $name..."
+  mcp_start "$name" "server info" || return 0
 
   local deadline=$((SECONDS + 20))
-  coproc MCP_SRV { timeout 25 env "${env_args[@]}" "$command" "${args[@]}" 2>/dev/null; }
-
-  printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"mcp-manager","version":"1.0"}}}' >&"${MCP_SRV[1]}"
-
   local line init_line=""
   while [ "$SECONDS" -lt "$deadline" ]; do
     if IFS= read -r -t 1 -u "${MCP_SRV[0]}" line; then
@@ -330,15 +303,10 @@ server_info() {
     done
   fi
 
-  local mcp_srv_write_fd="${MCP_SRV[1]}"
-  exec {mcp_srv_write_fd}>&-
-  kill "$MCP_SRV_PID" 2>/dev/null || true
-  wait "$MCP_SRV_PID" 2>/dev/null || true
+  mcp_stop
 
   if [[ -z "$init_line" ]]; then
-    gum style --foreground 196 "No response from \"$name\" (timed out, or it failed to start — check its command/env)."
-    read -n 1 -s -r -p "Press any key to continue..."
-    echo
+    mcp_no_response "$name"
     return 0
   fi
 

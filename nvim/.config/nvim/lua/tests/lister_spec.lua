@@ -9,20 +9,9 @@ end
 
 describe('user.lister', function()
   before_each(function()
-    lister.reset_search_label()
+    vim.g.qf_search_term = nil
+    vim.g.qf_search_term_id = nil
     vim.fn.setqflist {}
-  end)
-
-  describe('matches', function()
-    it('matches text with =~# semantics', function()
-      assert.is_true(lister.matches('hello world', 'world', false))
-      assert.is_false(lister.matches('hello world', 'World', false))
-    end)
-
-    it('inverts with bang semantics', function()
-      assert.is_true(lister.matches('hello world', 'foo', true))
-      assert.is_false(lister.matches('hello world', 'world', true))
-    end)
   end)
 
   describe('filter', function()

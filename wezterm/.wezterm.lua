@@ -115,9 +115,6 @@ config.keys = { -- Unmap Option+Enter
   -- command palette
   { key = 'P', mods = 'CTRL|SHIFT', action = act.ActivateCommandPalette },
 
-  -- activate copy mode
-  { key = 'C', mods = 'CMD|SHIFT', action = act.ActivateCopyMode },
-
   -- copy the last command's output straight to the clipboard (no selection needed)
   {
     key = 'O',
@@ -149,67 +146,18 @@ config.keys = { -- Unmap Option+Enter
   { key = 'DownArrow', mods = 'SHIFT', action = act.ScrollToPrompt(1) },
 }
 
--- copy mode: extend the defaults with vim/tmux-style search and a copy that
--- keeps you in copy mode (so you don't lose your scroll position)
-local copy_mode = wezterm.gui.default_key_tables().copy_mode
-for _, extra in ipairs {
-  -- '/' starts an incremental search, like vim/tmux
-  { key = '/', mods = 'NONE', action = act.Search 'CurrentSelectionOrEmptyString' },
-  -- jump between matches after closing the search bar with Esc
-  { key = 'n', mods = 'NONE', action = act.CopyMode 'NextMatch' },
-  { key = 'N', mods = 'NONE', action = act.CopyMode 'PriorMatch' },
-  -- Shift+Y copies but STAYS in copy mode, keeping the cursor where it is
-  -- (plain 'y' still copies and exits, like before)
-  { key = 'Y', mods = 'NONE', action = act.CopyTo 'ClipboardAndPrimarySelection' },
-} do
-  table.insert(copy_mode, extra)
-end
-
--- search mode: make Enter accept the pattern and drop back into copy mode at the
--- current match (default Enter just jumps to the prior match and keeps you stuck
--- in the search bar). n/N then navigate matches; Esc bails out.
--- NOTE: in the raw table Enter is stored as 'mapped:\r' (show-keys renders it as
--- 'Enter'), so match both spellings.
-local search_mode = wezterm.gui.default_key_tables().search_mode
-for _, entry in ipairs(search_mode) do
-  local is_enter = entry.key == 'Enter' or entry.key == 'mapped:\r'
-  if is_enter and (entry.mods == 'NONE' or entry.mods == nil) then
-    entry.action = act.CopyMode 'AcceptPattern'
-  end
-end
-
-config.key_tables = { copy_mode = copy_mode, search_mode = search_mode }
-
--- QuickSelect: the closest thing wezterm has to vim-easymotion. It labels every
--- on-screen match of the patterns below with a home-row key; typing the label
--- copies the match (add SHIFT/`quick_select_args` to open it instead). These
--- patterns are added on top of the built-in URL/path/email matchers.
--- config.quick_select_alphabet = 'asdfghjklqwertyuiopzxcvbnm'
--- NOTE: wezterm compiles every entry into one big alternation regex that relies
--- on its own capture groups to tell which pattern matched. Any *capturing* group
--- in a pattern shifts those indices and silently breaks matching for the
--- patterns that follow it, so all groups here MUST be non-capturing `(?:...)`.
+-- QuickSelect: open with CTRL+SHIFT+Space, then type the label of a match to copy it
 config.quick_select_patterns = {
-  -- IPv4 addresses (optionally with a port)
   '\\b\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}(?::\\d+)?\\b',
-  -- git hashes (short or full)
   '\\b[0-9a-f]{7,40}\\b',
-  -- UUIDs
   '\\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\b',
-  -- hex colors
   '#[0-9a-fA-F]{6,8}\\b',
-  -- k8s pod/replicaset-style names: 3+ hyphen-separated lowercase segments
-  -- (e.g. dashboard-gateway-59b4c4985b-mmwhh)
   '\\b[a-z0-9]+(?:-[a-z0-9]+){2,}\\b',
-  -- absolute/relative/home file paths
   '[.~]?/[^\\s"\'`|:]+',
-  -- single/double quoted strings (match includes the quotes)
   '"(?:[^"]+)"',
   "'(?:[^']+)'",
-  -- long numbers (ports, PIDs, timestamps)
   '\\b\\d{4,}\\b',
 }
--- easymotion-style label styling
 config.colors.quick_select_label_bg = { Color = '#eb6f92' }
 config.colors.quick_select_label_fg = { Color = '#191724' }
 config.colors.quick_select_match_bg = { Color = '#2a2837' }

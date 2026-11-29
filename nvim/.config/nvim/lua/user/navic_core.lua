@@ -1,47 +1,35 @@
 local M = {}
 
+-- LSP SymbolKind -> { name (NavicIcons<name> highlight), icon }
 -- stylua: ignore
-local kind_icons = {
-  [1]   = '󰈙 ', -- File
-  [2] = ' ', -- Module
-  [3]   = '󰌗 ', -- Namespace
-  [4] = ' ', -- Package
-  [5]   = '󰌗 ', -- Class
-  [6]   = '󰆧 ', -- Method
-  [7] = ' ', -- Property
-  [8] = ' ', -- Field
-  [9] = ' ', -- Constructor
-  [10]  = '󰕘 ', -- Enum
-  [11]  = '󰕘 ', -- Interface
-  [12]  = '󰊕 ', -- Function
-  [13]  = '󰆧 ', -- Variable
-  [14]  = '󰏿 ', -- Constant
-  [15]  = '󰀬 ', -- String
-  [16]  = '󰎠 ', -- Number
-  [17]  = '◩ ',  -- Boolean
-  [18]  = '󰅪 ', -- Array
-  [19]  = '󰅩 ', -- Object
-  [20]  = '󰌋 ', -- Key
-  [21]  = '󰟢 ', -- Null
-  [22] = ' ', -- EnumMember
-  [23]  = '󰌗 ', -- Struct
-  [24] = ' ', -- Event
-  [25]  = '󰆕 ', -- Operator
-  [26]  = '󰊄 ', -- TypeParameter
-  [255] = '󰉨 ', -- Macro
-}
-
--- stylua: ignore
-local kind_names = {
-  [1]   = 'File',          [2]   = 'Module',        [3]   = 'Namespace',
-  [4]   = 'Package',       [5]   = 'Class',          [6]   = 'Method',
-  [7]   = 'Property',      [8]   = 'Field',          [9]   = 'Constructor',
-  [10]  = 'Enum',          [11]  = 'Interface',      [12]  = 'Function',
-  [13]  = 'Variable',      [14]  = 'Constant',       [15]  = 'String',
-  [16]  = 'Number',        [17]  = 'Boolean',        [18]  = 'Array',
-  [19]  = 'Object',        [20]  = 'Key',            [21]  = 'Null',
-  [22]  = 'EnumMember',    [23]  = 'Struct',         [24]  = 'Event',
-  [25]  = 'Operator',      [26]  = 'TypeParameter',  [255] = 'Macro',
+local kinds = {
+  [1]   = { 'File',          '󰈙 ' },
+  [2]   = { 'Module',        ' ' },
+  [3]   = { 'Namespace',     '󰌗 ' },
+  [4]   = { 'Package',       ' ' },
+  [5]   = { 'Class',         '󰌗 ' },
+  [6]   = { 'Method',        '󰆧 ' },
+  [7]   = { 'Property',      ' ' },
+  [8]   = { 'Field',         ' ' },
+  [9]   = { 'Constructor',   ' ' },
+  [10]  = { 'Enum',          '󰕘 ' },
+  [11]  = { 'Interface',     '󰕘 ' },
+  [12]  = { 'Function',      '󰊕 ' },
+  [13]  = { 'Variable',      '󰆧 ' },
+  [14]  = { 'Constant',      '󰏿 ' },
+  [15]  = { 'String',        '󰀬 ' },
+  [16]  = { 'Number',        '󰎠 ' },
+  [17]  = { 'Boolean',       '◩ ' },
+  [18]  = { 'Array',         '󰅪 ' },
+  [19]  = { 'Object',        '󰅩 ' },
+  [20]  = { 'Key',           '󰌋 ' },
+  [21]  = { 'Null',          '󰟢 ' },
+  [22]  = { 'EnumMember',    ' ' },
+  [23]  = { 'Struct',        '󰌗 ' },
+  [24]  = { 'Event',         ' ' },
+  [25]  = { 'Operator',      '󰆕 ' },
+  [26]  = { 'TypeParameter', '󰊄 ' },
+  [255] = { 'Macro',         '󰉨 ' },
 }
 
 M.separator = '%#NavicSeparator# > %*'
@@ -197,15 +185,8 @@ function M.safe_name(name)
 end
 
 function M.render_part(sym)
-  local hl_name = kind_names[sym.kind] or 'Text'
-  local icon = kind_icons[sym.kind] or ''
-  return '%#NavicIcons' .. hl_name .. '#' .. icon .. '%#NavicText#' .. M.safe_name(sym.name) .. '%*'
-end
-
-function M.find_in_symbols(symbols, line, col)
-  local tree = M.parse(symbols)
-  local context = M.update_context(tree, {}, { line + 1, col })
-  return M.format_context(context)
+  local kind = kinds[sym.kind] or { 'Text', '' }
+  return '%#NavicIcons' .. kind[1] .. '#' .. kind[2] .. '%#NavicText#' .. M.safe_name(sym.name) .. '%*'
 end
 
 return M

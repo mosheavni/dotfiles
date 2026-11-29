@@ -144,10 +144,6 @@ cleanup_npm() {
   done <<<"$stale"
 }
 
-cleanup_pip() {
-  log "pip — skipped (sync.sh uses uv pip sync, handles cleanup)"
-}
-
 cleanup_gh_releases() {
   log "gh — remove ~/.local/bin binaries not in github-releases.txt"
   local install_dir="$HOME/.local/bin"
@@ -177,41 +173,12 @@ run_section() {
   brew) cleanup_brew ;;
   asdf) cleanup_asdf ;;
   npm) cleanup_npm ;;
-  pip) cleanup_pip ;;
   gh) cleanup_gh_releases ;;
   *)
     echo "Unknown section: $1" >&2
     return 1
     ;;
   esac
-}
-
-interactive_select() {
-  if ! command -v gum >/dev/null; then
-    echo "gum is required for -i (brew install gum)" >&2
-    exit 1
-  fi
-
-  local selected
-  if ! selected=$(
-    gum choose --no-limit --selected='*' \
-      --header "Select cleanups to run (space toggle, enter confirm)" \
-      "${CLEANUP_SECTIONS[@]}"
-  ); then
-    echo "Cancelled."
-    exit 0
-  fi
-
-  if [[ -z "$selected" ]]; then
-    echo "No cleanups selected."
-    exit 0
-  fi
-
-  local section
-  while IFS= read -r section; do
-    [[ -z "$section" ]] && continue
-    run_section "$section"
-  done <<<"$selected"
 }
 
 usage() {
@@ -236,7 +203,7 @@ done
 shift $((OPTIND - 1))
 
 if $INTERACTIVE; then
-  interactive_select
+  interactive_select "Select cleanups to run (space toggle, enter confirm)" "${CLEANUP_SECTIONS[@]}"
 elif [[ $# -gt 0 ]]; then
   for section in "$@"; do
     run_section "$section"

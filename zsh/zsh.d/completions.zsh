@@ -39,58 +39,18 @@ _lazy_bash_complete() {
 compdef _lazy_bash_complete terraform terragrunt aws
 
 # Lazy load completions - only generate on first use for faster startup
-# Development tools
-kubectl() {
-  unfunction kubectl
-  load_completion_from_cmd kubectl completion zsh
-  kubectl "$@"
-}
-
-helm() {
-  unfunction helm
-  load_completion_from_cmd helm completion zsh
-  helm "$@"
-}
-
-asdf() {
-  unfunction asdf
-  load_completion_from_cmd asdf completion zsh
-  asdf "$@"
-}
-
-# CLI tools
-gh() {
-  unfunction gh
-  load_completion_from_cmd gh completion --shell zsh
-  gh "$@"
-}
-
-argocd() {
-  unfunction argocd
-  load_completion_from_cmd argocd completion zsh
-  argocd "$@"
-}
-
-wezterm() {
-  unfunction wezterm
-  load_completion_from_cmd wezterm shell-completion --shell zsh
-  wezterm "$@"
-}
-
-op() {
-  unfunction op
-  load_completion_from_cmd op completion zsh
-  op "$@"
-}
-
-gitleaks() {
-  unfunction gitleaks
-  load_completion_from_cmd gitleaks completion zsh
-  gitleaks "$@"
-}
-
-uvx() {
-  unfunction uvx
-  load_completion_from_cmd uvx --generate-shell-completion zsh
-  uvx "$@"
-}
+typeset -A _lazy_completions=(
+  kubectl 'completion zsh'
+  helm 'completion zsh'
+  asdf 'completion zsh'
+  gh 'completion --shell zsh'
+  argocd 'completion zsh'
+  wezterm 'shell-completion --shell zsh'
+  op 'completion zsh'
+  gitleaks 'completion zsh'
+  uvx '--generate-shell-completion zsh'
+)
+for _cmd _args in "${(@kv)_lazy_completions}"; do
+  eval "$_cmd() { unfunction $_cmd; load_completion_from_cmd $_cmd $_args; $_cmd \"\$@\" }"
+done
+unset _cmd _args _lazy_completions

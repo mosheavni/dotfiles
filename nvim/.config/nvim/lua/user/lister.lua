@@ -2,11 +2,6 @@
 --- Replaces vim-lister for message and filename narrowing.
 local M = {}
 
-function M.reset_search_label()
-  vim.g.qf_search_term = nil
-  vim.g.qf_search_term_id = nil
-end
-
 --- Returns the search term only when it belongs to the current qflist.
 local function current_label()
   local id = vim.fn.getqflist({ id = 0 }).id
@@ -19,19 +14,6 @@ end
 local function set_search_label(label)
   vim.g.qf_search_term = label
   vim.g.qf_search_term_id = vim.fn.getqflist({ id = 0 }).id
-end
-
---- Case-sensitive Vim regex match (same as =~# / !~# in vim-lister).
----@param haystack string
----@param pattern string
----@param invert boolean
-function M.matches(haystack, pattern, invert)
-  local ok, re = pcall(vim.regex, '\\C' .. pattern)
-  if not ok then
-    return false
-  end
-  local matched = re:match_str(haystack or '') ~= nil
-  return invert ~= matched
 end
 
 --- File path for a quickfix entry (same source as vim-lister: bufname).

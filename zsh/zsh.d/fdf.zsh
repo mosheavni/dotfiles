@@ -3,7 +3,7 @@
 function fdf() {
   (($# < 1)) && {
     print "Usage: $0 <directory> [<directory2> ...]"
-    exit 1
+    return 1
   }
 
   # Initialize empty array for directories

@@ -3,12 +3,6 @@ local input = require 'user.input'
 local eq = assert.are.same
 
 describe('user.input', function()
-  describe('is_active', function()
-    it('is false when no session is open', function()
-      assert.is_false(input.is_active())
-    end)
-  end)
-
   describe('end_cursor_col', function()
     it('returns 0 for empty string', function()
       eq(input.end_cursor_col '', 0)

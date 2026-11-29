@@ -13,4 +13,4 @@ When verifying Neovim `g:loaded_*` disable guards (or any runtime behavior), gre
 
 **How to apply:** Before claiming a flag/feature is dead or misnamed, `grep -rn` from the runtime root (`~/.asdf/installs/neovim/nightly/share/nvim/runtime/`). Same principle generally: widen search scope before declaring something unused.
 
-Also: `vim.g.loaded_matchparen = 1` intentionally lives in BOTH `user/options.lua` (eager, prevents load) and `plugins/functionality.lua` deferred block next to vim-matchup setup — user wants the coupling visible. Do not remove the functionality.lua copy. See [[skip-make-test]].
+Also: `vim.g.loaded_matchparen = 1` intentionally lives in BOTH `user/options.lua` (eager, prevents load) and `plugins/editor.lua` deferred block next to vim-matchup setup (was `plugins/functionality.lua` until the plugin files were merged) — user wants the coupling visible. Do not remove the editor.lua copy. See [[skip-make-test]].

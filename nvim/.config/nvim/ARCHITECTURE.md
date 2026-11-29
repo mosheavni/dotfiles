@@ -25,12 +25,13 @@ confirmation buffer (`:h vim.pack.update()`); `g?` in that buffer shows its keys
 
 ## 2. Bootstrap / load order
 
-`init.lua` is six lines and is the whole story:
+`init.lua` is seven lines and is the whole story:
 
 ```lua
 vim.loader.enable()
+require('user.colorscheme').setup()
 require 'user.options'
-require 'user'
+require 'user.commands'
 require 'user.keymaps'
 require 'user.pack'
 require 'user.autocommands'
@@ -40,19 +41,19 @@ In order:
 
 1. **`vim.loader.enable()`** — turn on the Lua module bytecode cache first, so
    every subsequent `require` benefits.
-2. **`lua/user/options.lua`** — `vim.o`/`vim.g` settings, disables unused
-   bundled runtime plugins and providers, and registers all custom filetypes via
-   `vim.filetype.add` (including the compound `yaml.*` filetypes and the
-   `is_kubernetes` buffer-detection hook).
-3. **`lua/user/init.lua`** (`require 'user'`) — sets `mapleader`, applies the
-   colorscheme, defines global helpers (`_G.put_text`, `_G.tmp_write`) and
-   standalone user commands (`:Yaml2Json`, `:JsonPath`, `:DiffWithSaved`,
-   `:DirDiff`, `:Titleize`, `:Say`, `:ParseCert`, `:Whereami`, ...), and
-   registers their menu actions.
-4. **`lua/user/keymaps.lua`** — global (non-buffer-local, non-plugin) mappings.
-5. **`lua/user/pack/init.lua`** (`require 'user.pack'`) — the plugin loader; see
+2. **`lua/user/colorscheme.lua`** (`.setup()`) — applies the colorscheme.
+3. **`lua/user/options.lua`** — `mapleader`, `vim.o`/`vim.g` settings, disables
+   unused bundled runtime plugins and providers, and registers all custom
+   filetypes via `vim.filetype.add` (including the compound `yaml.*` filetypes
+   and the `is_kubernetes` buffer-detection hook).
+4. **`lua/user/commands.lua`** — defines global helpers (`_G.put_text`,
+   `_G.tmp_write`) and standalone user commands (`:Yaml2Json`, `:Json2Yaml`,
+   `:JsonPath`, `:DiffWithSaved`, `:DirDiff`, `:Titleize`, `:Say`, `:ParseCert`,
+   `:Whereami`), and registers their menu actions.
+5. **`lua/user/keymaps.lua`** — global (non-buffer-local, non-plugin) mappings.
+6. **`lua/user/pack/init.lua`** (`require 'user.pack'`) — the plugin loader; see
    below.
-6. **`lua/user/autocommands.lua`** — all global autocommands, including the
+7. **`lua/user/autocommands.lua`** — all global autocommands, including the
    `DeferredPluginsLoaded` consumer described in section 3.
 
 ### Inside `lua/user/pack/init.lua`
@@ -68,12 +69,12 @@ The file does four things, in this order:
    require 'plugins.treesitter'()
    require('plugins.mini').eager()
    require 'plugins.gitsigns'()
-   require('plugins.functionality').eager()
+   require('plugins.editor').eager()
    require 'plugins.kubectl'()
    ```
 
 3. Queues the **deferred batch** in a single `vim.schedule(function() ... end)`:
-   `look-and-feel`, `mini.deferred()`, `functionality.deferred()`, `git`, `lsp`,
+   `mini.deferred()`, `editor.deferred()`, `git`, `lsp`,
    `fzf`, `conform`, `lint`, `blink`, `ai`, `tree`, `mini-statusline` — then
    fires `User DeferredPluginsLoaded`.
 4. Maps `<leader>z` to `vim.pack.update()` and registers a `FileType nvim-pack`
@@ -86,7 +87,7 @@ The file does four things, in this order:
 spec file _installs and adds the plugin to the runtimepath_; calling the returned
 function _configures_ it.
 
-The practical consequence: `plugins/mini.lua` and `plugins/functionality.lua` are
+The practical consequence: `plugins/mini.lua` and `plugins/editor.lua` are
 required during the eager phase, so **all** of their plugins are installed
 eagerly. Only part of their _setup_ is deferred, via the separate `.eager()` /
 `.deferred()` entry points. Spec files that appear only in the `vim.schedule`
@@ -106,7 +107,7 @@ vim.api.nvim_exec_autocmds('User', { pattern = 'DeferredPluginsLoaded' })
 ```
 
 **Consumed in** `lua/user/autocommands.lua` (augroup `FirstLoad`), whose callback
-calls `.setup()` on 14 `user.*` modules:
+calls `.setup()` on these `user.*` modules:
 
 `user.menu`, `user.projects`, `user.navic`, `user.input`,
 `user.terminal`, `user.yank-ring`, `user.run-buffer`,
@@ -125,7 +126,7 @@ comfortably _before_ the event is ever emitted.
 
 ### Why it exists
 
-Purely startup performance. These 15 modules are not needed to display the first
+Purely startup performance. These modules are not needed to display the first
 buffer: they register commands, keymaps and autocommands for features the user
 reaches for later (pickers, terminals, the action menu, URL/repo browsing).
 Deferring their `require` keeps them — and the Lua files they pull in — off the
@@ -141,11 +142,11 @@ this budget gets measured.
 
 | Module             | Purpose                                                                                                                                                                                                                                                                                                                                                                 |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `init.lua`         | Leader keys, colorscheme call, `_G` helpers, standalone user commands, their menu registrations.                                                                                                                                                                                                                                                                        |
-| `options.lua`      | `vim.o`/`vim.g` settings, provider/runtime-plugin disabling, all `vim.filetype.add` rules.                                                                                                                                                                                                                                                                              |
+| `commands.lua`     | `_G` helpers, standalone user commands, their menu registrations. |
+| `options.lua`      | Leader key, `vim.o`/`vim.g` settings, provider/runtime-plugin disabling, all `vim.filetype.add` rules.                                                                                                                                                                                                                                                                              |
 | `keymaps.lua`      | Global key mappings.                                                                                                                                                                                                                                                                                                                                                    |
 | `autocommands.lua` | All global autocommands, including the `DeferredPluginsLoaded` consumer.                                                                                                                                                                                                                                                                                                |
-| `utils.lua`        | Shared helpers: visual-selection capture, filetype→extension/command tables, `read_json_file`, `load_plugin` (local `~/Repos` checkout override for `vim.pack.add`), and `for_each_client(bufnr, method, fn)` — the shared helper for iterating LSP clients by supported method (`plugins/conform.lua`; both file-rename notifications in `plugins/functionality.lua`). |
+| `utils.lua`        | Shared helpers: visual-selection capture, filetype→extension/command tables, `read_json_file`, `pick_option` (numbered `inputlist` picker), `load_plugin` (local `~/Repos` checkout override for `vim.pack.add`), and `for_each_client(bufnr, method, fn)` — the shared helper for iterating LSP clients by supported method (`plugins/conform.lua`; both file-rename notifications in `user/lsp/rename.lua`). |
 
 ### Plugin loading
 
@@ -160,6 +161,7 @@ this budget gets measured.
 | `git.lua`        | Git primitives: async + sync branch/remote/tag/toplevel/default-branch queries, `owner/repo` extraction, fugitive index reloading, checkout and PR-creation helpers. |
 | `gitbrowse.lua`  | Build and open the web URL for the current file/line/branch/commit across GitHub, GitLab, Bitbucket, etc.                                                            |
 | `gh-actions.lua` | Build the `act` command for a GitHub Actions workflow file, writing a minimal push event so linter actions work.                                                     |
+| `github.lua`     | `diff_pr(url)`: show a GitHub PR's "Files changed" in Diffview inside the branch's local worktree and Wezterm tab; called from `plugins/git.lua`. |
 
 ### LSP
 
@@ -171,6 +173,7 @@ this budget gets measured.
 | `lsp/server/actions.lua`    | Custom code actions served by that server (ported from the old null-ls setup).                                                      |
 | `lsp/server/hover.lua`      | Custom hover providers for that server: comma-separated long numbers, `$ENV` values and `tldr` pages in shell files.                |
 | `lsp/server/shellcheck.lua` | ShellCheck `# shellcheck disable=` code actions (adapted from none-ls-shellcheck).                                                  |
+| `lsp/rename.lua`            | `:Rename` plus the `workspace/willRenameFiles`/`didRenameFiles` notifications (`_G._notify_lsp_rename`, also called from `plugins/tree.lua`); loaded by `lsp/config.lua`. |
 | `navic.lua`                 | Breadcrumb context tracking driven by LSP `documentSymbol`; caches per buffer and renders into `vim.o.winbar` (not the statusline). |
 | `navic_core.lua`            | Pure symbol-tree parsing, context diffing and rendering used by `navic.lua` (kept separate so it is unit-testable).                 |
 
@@ -201,7 +204,7 @@ this budget gets measured.
 | `yank-ring.lua`      | Minimal yank ring over registers 1-9; `<C-n>`/`<C-m>` cycle the last put.                                                                               |
 | `easymotion.lua`     | Two-character jump-to-location with overlay labels.                                                                                                     |
 | `figlet.lua`         | Turn the current line into figlet ASCII art, with a font picker.                                                                                        |
-| `ftplugin.lua`       | Shared `ftplugin` logic — currently `shell.setup()` (shebang insertion, `is_bash` flag, `J`-joins-continuations), used by `ftplugin/{sh,bash,zsh}.lua`. |
+| `ftplugin.lua`       | Shared `ftplugin` logic — currently `shell.setup()` (shebang insertion, `is_bash` flag, `J`-joins-continuations), used by `ftplugin/{sh,zsh}.lua`. |
 | `terraform-docs.lua` | `:OpenDoc` — resolve the Terraform resource/data block under the cursor and open its registry documentation.                                            |
 
 ### UI, pickers, and navigation
@@ -222,7 +225,7 @@ this budget gets measured.
 Each file installs its main plugin(s) with `vim.pack.add` (or
 `user.utils.load_plugin`) at the top level, and **returns a function** that
 performs setup. The loader calls it as `require 'plugins.X'()`. The two
-exceptions are `mini.lua` and `functionality.lua`, which return a table `M`
+exceptions are `mini.lua` and `editor.lua`, which return a table `M`
 with `.eager()` and `.deferred()` so their setup can straddle both phases.
 A few `after/lsp/*.lua` files also install plugins (see the Appendix below) —
 plugin installs aren't confined to this directory.
@@ -231,19 +234,18 @@ plugin installs aren't confined to this directory.
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `treesitter.lua`      | `nvim-treesitter`, `nvim-treesitter-textobjects`, `nvim-treesitter-context`, `ts-comments.nvim`                                                                            | Parser install, highlight/textobject setup, sticky context. Eager.                                                                                                                                                                                                                     |
 | `mini.lua`            | `mini.notify`, `mini.indentscope`, `mini.cursorword`, `mini.hipatterns`, `mini.splitjoin`, `mini.surround`, `mini.ai`, `mini.operators`                                    | `.eager()` sets up `mini.notify` (+ dismiss/history keymaps); `.deferred()` sets up the rest.                                                                                                                                                                                          |
-| `gitsigns.lua`        | `gitsigns.nvim`                                                                                                                                                            | `on_attach` hunk keymaps (stage/reset/preview/blame, `]c`/`[c`), Git menu actions. Eager.                                                                                                                                                                                              |
-| `functionality.lua`   | `smart-splits.nvim`, `nvim-pqf`, `vim-easy-align`, `switch.vim`, `vim-swap`, `vim-matchup`, `nvim-autopairs`, `linediff.vim`, plus `search-replace.nvim` via `load_plugin` | `.eager()` wires smart-splits resize/move keymaps; `.deferred()` sets up the rest and the LSP file-rename notifications (via `utils.for_each_client`).                                                                                                                                 |
+| `gitsigns.lua`        | `gitsigns.nvim`                                                                                                                                                            | `on_attach` hunk keymaps (preview/blame, `]c`/`[c`), Git menu actions. Eager.                                                                                                                                                                                              |
+| `editor.lua`          | `smart-splits.nvim` (+ `backend-wezterm`), `nvim-pqf`, `nvim-bqf`, `vim-easy-align`, `switch.vim`, `vim-swap`, `vim-matchup`, `nvim-autopairs`, `linediff.vim`, `nvim-web-devicons`, `render-markdown.nvim`, plus `search-replace.nvim` via `load_plugin` | `.eager()` wires smart-splits resize/move keymaps; `.deferred()` sets up the rest (icons, markdown rendering, quickfix, switch definitions, align/swap keymaps). |
 | `kubectl.lua`         | `kubectl.nvim` (2.x, via `load_plugin`, with `blink.download`)                                                                                                             | kubectl.nvim setup; hooks in the extra views from `user.kubectl`; Kubernetes menu actions. Eager.                                                                                                                                                                                      |
-| `look-and-feel.lua`   | `nvim-web-devicons`, `render-markdown.nvim`, `nvim-bqf`                                                                                                                    | Icon, markdown-rendering and better-quickfix setup. Deferred.                                                                                                                                                                                                                          |
 | `git.lua`             | `plenary.nvim`, `vim-fugitive`, `diffview.nvim`                                                                                                                            | Fugitive/diffview keymaps and commands; registers the Git action menu from `user.git`. Deferred.                                                                                                                                                                                       |
-| `lsp.lua`             | `nvim-lspconfig`, `fidget.nvim`                                                                                                                                            | Delegates the LSP setup to `user.lsp.config.setup()`; adds YAML menu actions. Deferred.                                                                                                                                                                                                |
+| `lsp.lua`             | `nvim-lspconfig`, `fidget.nvim` | Delegates the LSP setup to `user.lsp.config.setup()`; fidget progress UI. Deferred. |
 | `fzf.lua`             | `fzf-lua`                                                                                                                                                                  | fzf-lua setup and all picker keymaps, including the `<F4>` git-branch flow that calls into `user.git`. Deferred.                                                                                                                                                                       |
 | `conform.lua`         | `conform.nvim`                                                                                                                                                             | Formatter table, format-on-save, and a `<leader>lp` info mapping that lists the buffer's formatters — LSP ones resolved via `utils.for_each_client`. Deferred.                                                                                                                         |
 | `lint.lua`            | `nvim-lint`                                                                                                                                                                | Installs the plugin and configures the whole nvim-lint framework inline: a declarative linter table (filetype linters vs. global event-driven linters, root markers, enable flags), `linters_by_ft` derivation, `LintToggle`/`LintInfo` commands, and the lint autocommands. Deferred. |
 | `blink.lua`           | `blink.download`, `blink.cmp` (1.x), `LuaSnip`, `friendly-snippets`                                                                                                        | Completion sources, keymaps, snippet integration. Deferred.                                                                                                                                                                                                                            |
 | `ai.lua`              | `copilot.lua`                                                                                                                                                              | Copilot setup (pinned node binary) and suggestion keymaps. Deferred.                                                                                                                                                                                                                   |
 | `tree.lua`            | `nvim-tree.lua`                                                                                                                                                            | nvim-tree setup and `on_attach` keymaps (including sort cycling and the `Z` extract mapping). Deferred.                                                                                                                                                                                |
-| `mini-statusline.lua` | `mini.statusline`                                                                                                                                                          | Custom statusline sections (mode, git + diff, diagnostics, filename, quickfix search label, YAML schema, run terminals, LSP client names, filetype, progress, location), colored from `user.colorscheme.palette`. Deferred.                                                            |
+| `mini-statusline.lua` | `mini.statusline`                                                                                                                                                          | Custom statusline sections (mode, git + diff, diagnostics, filename, quickfix search label, YAML schema, run terminals, search count, LSP client names, file format, filetype, progress, location), colored from `user.colorscheme.palette`. Deferred.                                                            |
 
 ## 6. Cross-module convention
 
@@ -274,15 +276,16 @@ Three narrower conventions fall out of the same idea:
 - **Shared helpers over local copies.** `user.utils.for_each_client(bufnr,
 method, fn)` is the shared helper for iterating LSP clients by supported
   method (`plugins/conform.lua`, and both file-rename notifications in
-  `plugins/functionality.lua`) — other code (`plugins/mini-statusline.lua`,
+  `user/lsp/rename.lua`) — other code (`plugins/mini-statusline.lua`,
   `user/lsp/config.lua`) enumerates clients directly for its own purposes.
   `user.utils.load_plugin` is the one place a local `~/Repos/<name>` checkout may
-  shadow a remote `vim.pack` install (`plugins/functionality.lua`,
-  `plugins/kubectl.lua`).
+  shadow a remote `vim.pack` install (`plugins/editor.lua`,
+  `plugins/kubectl.lua`, `after/lsp/yamlls.lua`).
 - **Menu registration is decentralized.** Any module can contribute to the action
   menu with `require('user.menu').add_actions('<Prefix>', { ... })` — done by
   `plugins/git.lua`, `plugins/gitsigns.lua`, `plugins/kubectl.lua`,
-  `plugins/lsp.lua`, `plugins/functionality.lua`, and `lua/user/init.lua`.
+  `after/lsp/yamlls.lua`, and most feature modules under `lua/user/`
+  (`user.commands`, `user.lsp.actions`, `user.terminal`, ...).
 - **Shared UI primitives.** Statusline colors come from
   `user.colorscheme.palette`.
 
@@ -292,7 +295,7 @@ method, fn)` is the shared helper for iterating LSP clients by supported
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ftplugin/*.lua`              | Per-filetype buffer-local settings, loaded by Neovim's normal `ftplugin` mechanism. Shell filetypes delegate to `user.ftplugin`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `after/ftplugin/fugitive.lua` | The one filetype override that must win over a plugin's own `ftplugin` file.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `after/lsp/*.lua`             | Per-server LSP overrides in the Neovim 0.11+ `vim.lsp.config` convention (`lua_ls`, `yamlls`, `jsonls`, `pyright`, `helm_ls`, `terraformls`, `terragrunt_ls`). These files are also the install sites for LSP-adjacent plugins (`vim.pack.add` at the top of the file): SchemaStore.nvim in `jsonls.lua` and `yamlls.lua` (the latter additionally `load_plugin`s yaml-companion.nvim), and lazydev.nvim + wezterm-types in `lua_ls.lua`. `vim.lsp.enable` sources every enabled server's config file eagerly at startup, so these plugins load then — the deliberate convention here is that anything a server needs lives in its `after/lsp/<server>.lua`, accepting the eager load. |
+| `after/lsp/*.lua`             | Per-server LSP overrides in the Neovim 0.11+ `vim.lsp.config` convention (`gopls`, `lua_ls`, `yamlls`, `jsonls`, `pyright`, `helm_ls`, `terraformls`, `terragrunt_ls`). These files are also the install sites for LSP-adjacent plugins (`vim.pack.add` at the top of the file): SchemaStore.nvim in `jsonls.lua` and `yamlls.lua` (the latter additionally `load_plugin`s yaml-companion.nvim), and lazydev.nvim + wezterm-types in `lua_ls.lua`. `vim.lsp.enable` sources every enabled server's config file eagerly at startup, so these plugins load then — the deliberate convention here is that anything a server needs lives in its `after/lsp/<server>.lua`, accepting the eager load. |
 | `lsp/user_lsp.lua`            | Config entry for the hand-rolled in-process LSP server implemented in `lua/user/lsp/server/`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `snippets/*.json`             | VSCode-format snippets, loaded explicitly by `plugins/blink.lua` via `require('luasnip.loaders.from_vscode').lazy_load { paths = '~/.config/nvim/snippets' }` (alongside a bare `lazy_load()` that picks up `friendly-snippets`).                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `lua/dotfiles/health.lua`     | `:checkhealth dotfiles` — verifies external tools (linters, formatters, language servers) are on `PATH`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |

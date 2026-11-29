@@ -38,9 +38,9 @@ Specialized types today: `yaml.chart`, `yaml.precommit`, `yaml.ghaction`.
 
 ## 4. Lint (if a linter applies)
 
-**`nvim/.config/nvim/lua/plugins/lint.lua`** — `linters_by_ft` key must match **`&filetype` exactly**.
+**`nvim/.config/nvim/lua/plugins/lint.lua`** — each linter's `filetypes` entry (`linters_by_ft` is derived from them) must match **`&filetype` exactly**.
 
-Verify the key matches what `options.lua` sets (e.g. `yaml.ghaction`, not `ghaction`). Fix mismatches when touching this area.
+Verify the entry matches what `options.lua` sets (e.g. `yaml.ghaction`, not `ghaction`). Fix mismatches when touching this area.
 
 ## 5. Format (if not using LSP-only format)
 
@@ -70,7 +70,6 @@ Search for hardcoded `'yaml'` and decide if compounds should match:
 
 - **`lua/tests/utils_spec.lua`** — if `filetype_to_command` changes
 - **`lua/dotfiles/health.lua`** — if a new CLI tool is required
-- **`lua/user/run-buffer/handlers-candidates.md`** — optional; keep in sync if you use it
 
 ## 9. Snippets (optional)
 

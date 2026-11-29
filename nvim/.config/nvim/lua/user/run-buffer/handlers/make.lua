@@ -59,21 +59,8 @@ end
 ---@param file_name string Absolute path to the Makefile.
 ---@return string|nil cmd
 function M.pick_make_cmd(file_name)
-  local options = M.get_makefile_options(file_name)
-  if #options == 0 then
-    return nil
-  end
-  if #options == 1 then
-    return 'make ' .. options[1].value
-  end
-  local labels = vim.tbl_map(function(option)
-    return option.text
-  end, options)
-  local idx = vim.fn.inputlist(labels)
-  if idx <= 0 then
-    return nil
-  end
-  return 'make ' .. options[idx].value
+  local target = require('user.utils').pick_option(M.get_makefile_options(file_name))
+  return target and ('make ' .. target)
 end
 
 ---@type RunHandler

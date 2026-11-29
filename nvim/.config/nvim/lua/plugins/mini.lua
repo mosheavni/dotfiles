@@ -25,16 +25,11 @@ end
 function M.deferred()
   vim.api.nvim_create_autocmd('FileType', {
     pattern = {
-      'Trouble',
-      'dashboard',
-      'floaterm',
       'fugitive',
       'help',
       'input',
-      'mason',
       'notify',
       'nvim-pack',
-      'trouble',
     },
     callback = function()
       vim.b.miniindentscope_disable = true

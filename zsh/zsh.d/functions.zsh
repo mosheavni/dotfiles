@@ -211,13 +211,15 @@ function nvim-startuptime() {
 }
 
 function zip-code() {
+  # a comment after a line continuation ends the command, so the marker needs its own line
+  local key_header='ocp-apim-subscription-key: 5ccb5b137e7444d885be752eda7f767a' #gitleaks:allow
   curl -s 'https://apimftprd.israelpost.co.il/mypost-zip/SearchZip' \
     -H 'accept: application/json, text/plain, */*' \
     -H 'accept-language: en-US,en;q=0.9,ru;q=0.8' \
     -H 'authorization: Bearer null' \
     -H 'content-type: application/json' \
-    -H 'ocp-apim-subscription-key: 5ccb5b137e7444d885be752eda7f767a' \ #gitleaks:allow
-  -H 'origin: https://doar.israelpost.co.il' \
+    -H "$key_header" \
+    -H 'origin: https://doar.israelpost.co.il' \
     -H 'priority: u=1, i' \
     -H 'sec-ch-ua: "Chromium";v="142", "Google Chrome";v="142", "Not_A Brand";v="99"' \
     -H 'sec-ch-ua-mobile: ?0' \

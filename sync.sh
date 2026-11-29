@@ -122,18 +122,12 @@ update_gh_releases() {
     asset="${assets[0]}"
 
     case "$asset" in
-    *.tar.gz | *.tgz | *.tar.xz | *.tar.bz2 | *.tar)
-      tar -xf "$asset" -C "$tmpdir"
-      rm -f "$asset"
-      asset=$(find "$tmpdir" -name "${binary}*" -type f | head -1)
-      if [[ -z "$asset" ]]; then
-        echo "Could not find $binary inside archive for $repo" >&2
-        rm -rf "$tmpdir"
-        return 1
+    *.tar.gz | *.tgz | *.tar.xz | *.tar.bz2 | *.tar | *.zip)
+      if [[ "$asset" == *.zip ]]; then
+        unzip -oq "$asset" -d "$tmpdir"
+      else
+        tar -xf "$asset" -C "$tmpdir"
       fi
-      ;;
-    *.zip)
-      unzip -oq "$asset" -d "$tmpdir"
       rm -f "$asset"
       asset=$(find "$tmpdir" -name "${binary}*" -type f | head -1)
       if [[ -z "$asset" ]]; then
@@ -169,34 +163,6 @@ run_section() {
   esac
 }
 
-interactive_select() {
-  if ! command -v gum >/dev/null; then
-    echo "gum is required for -i (brew install gum)" >&2
-    exit 1
-  fi
-
-  local selected
-  if ! selected=$(
-    gum choose --no-limit --selected='*' \
-      --header "Select sections to sync (space toggle, enter confirm)" \
-      "${UPDATE_SECTIONS[@]}"
-  ); then
-    echo "Cancelled."
-    exit 0
-  fi
-
-  if [[ -z "$selected" ]]; then
-    echo "No sections selected."
-    exit 0
-  fi
-
-  local section
-  while IFS= read -r section; do
-    [[ -z "$section" ]] && continue
-    run_section "$section"
-  done <<<"$selected"
-}
-
 INTERACTIVE=false
 while getopts "i" opt; do
   case "$opt" in
@@ -209,7 +175,7 @@ while getopts "i" opt; do
 done
 
 if $INTERACTIVE; then
-  interactive_select
+  interactive_select "Select sections to sync (space toggle, enter confirm)" "${UPDATE_SECTIONS[@]}"
 else
   for section in "${UPDATE_SECTIONS[@]}"; do
     run_section "$section"

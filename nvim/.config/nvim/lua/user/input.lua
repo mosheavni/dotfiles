@@ -142,12 +142,6 @@ function M.normalize_highlight_ranges(text, ranges)
   return result
 end
 
---- Whether an input session is currently open.
----@return boolean
-function M.is_active()
-  return session ~= nil
-end
-
 --- Add a value to history
 ---@param value string
 local function history_add(value)

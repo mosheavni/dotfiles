@@ -209,4 +209,14 @@ function M.for_each_client(bufnr, method, fn)
   end
 end
 
+--- Pick one of `options` via `inputlist`; a single option is picked without prompting.
+---@param options { text: string, value: string }[]
+---@return string|nil value nil when there are no options or the prompt is cancelled
+function M.pick_option(options)
+  local idx = #options > 1 and vim.fn.inputlist(vim.tbl_map(function(option)
+    return option.text
+  end, options)) or 1
+  return options[idx] and options[idx].value
+end
+
 return M
