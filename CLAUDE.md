@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-macOS dotfiles managed with [GNU Stow](https://www.gnu.org/software/stow/). Each top-level directory is a stow package that mirrors `~` (`nvim/.config/nvim/` → `~/.config/nvim/`, `zsh/.zshrc` → `~/.zshrc`). `.stowrc` excludes non-stowable files.
+macOS dotfiles managed with [GNU Stow](https://www.gnu.org/software/stow/). Each top-level directory is a stow package that mirrors `~` (`nvim/.config/nvim/` → `~/.config/nvim/`, `zsh/.zshrc` → `~/.zshrc`). `.stowrc` ignores files inside a package that must not be linked.
 
 ## Commands
 
@@ -27,7 +27,7 @@ When changing Lua in `lua/user/`, update or add `nvim/.config/nvim/lua/tests/<mo
 | ------------------------------------------ | --------------------------------------------- |
 | Inside a stow package (e.g. `zsh/`, `ai/`) | Config you want on every machine (global)     |
 | Repository root with a leading dot         | Repository-local tooling config, never stowed |
-| Gitignored + excluded in `.stowrc`         | Generated/local output                        |
+| Gitignored (+ `.stowrc` if in a package)   | Generated/local output                        |
 
 ## AI config (`ai/` → `~/.claude/`, `~/AGENTS.md`)
 
