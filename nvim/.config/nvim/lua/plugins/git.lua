@@ -24,9 +24,52 @@ local function copy_branch_to_clipboard()
   end)
 end
 
+local function create_worktree()
+  local main = git_funcs.get_worktrees_sync()[1]
+  if not main then
+    return git_funcs.prnt('Not in a git repository', true)
+  end
+  vim.ui.input({ prompt = 'Worktree directory❯ ', default = main, completion = 'dir' }, function(dir)
+    if not dir or vim.trim(dir) == '' then
+      return
+    end
+    local NEW_BRANCH = '[New branch]'
+    local choices = vim.list_extend({ NEW_BRANCH }, git_funcs.get_free_branches_sync())
+    -- schedule: the input's pending |stopinsert| would otherwise drop the picker into Normal mode
+    vim.schedule(function()
+      vim.ui.select(choices, { title = 'Worktree branch', prompt = 'Branch❯ ' }, function(choice)
+        if not choice then
+          return
+        end
+        local function create(branch)
+          local created = git_funcs.add_worktree(vim.trim(dir), branch)
+          if not created then
+            return
+          end
+          vim.ui.select({ 'Yes', 'No' }, { prompt = 'Go to the new worktree?❯ ' }, function(go)
+            if go == 'Yes' then
+              require('user.projects').open_project(created)
+            end
+          end)
+        end
+        if choice ~= NEW_BRANCH then
+          return create(choice)
+        end
+        vim.ui.input({ prompt = 'New branch name❯ ' }, function(branch)
+          branch = vim.trim(branch or '')
+          if branch ~= '' then
+            create(branch)
+          end
+        end)
+      end)
+    end)
+  end)
+end
+
 local actions = function()
   return {
     ['Create Pull Request'] = git_funcs.create_pull_request,
+    ['Create worktree'] = create_worktree,
     ['List worktrees'] = function()
       local branches = {}
       require('user.projects').pick_project {
@@ -40,46 +83,9 @@ local actions = function()
         prompt = 'Worktrees❯ ',
         actions = {
           ['ctrl-x'] = { fn = git_funcs.remove_worktree, reload = true, header = 'delete worktree' },
+          ['ctrl-a'] = { fn = create_worktree, header = 'create worktree' },
         },
       }
-    end,
-    ['Create worktree'] = function()
-      local main = git_funcs.get_worktrees_sync()[1]
-      if not main then
-        return git_funcs.prnt('Not in a git repository', true)
-      end
-      vim.ui.input({ prompt = 'Worktree directory❯ ', default = main, completion = 'dir' }, function(dir)
-        if not dir or vim.trim(dir) == '' then
-          return
-        end
-        local NEW_BRANCH = '[New branch]'
-        local choices = vim.list_extend({ NEW_BRANCH }, git_funcs.get_free_branches_sync())
-        vim.ui.select(choices, { title = 'Worktree branch', prompt = 'Branch❯ ' }, function(choice)
-          if not choice then
-            return
-          end
-          local function create(branch)
-            local created = git_funcs.add_worktree(vim.trim(dir), branch)
-            if not created then
-              return
-            end
-            vim.ui.select({ 'Yes', 'No' }, { prompt = 'Go to the new worktree?❯ ' }, function(go)
-              if go == 'Yes' then
-                require('user.projects').open_project(created)
-              end
-            end)
-          end
-          if choice ~= NEW_BRANCH then
-            return create(choice)
-          end
-          vim.ui.input({ prompt = 'New branch name❯ ' }, function(branch)
-            branch = vim.trim(branch or '')
-            if branch ~= '' then
-              create(branch)
-            end
-          end)
-        end)
-      end)
     end,
     ['Checkout new branch (:Gcb {new_branch})'] = function()
       git_funcs.create_new_branch { args = '' }
