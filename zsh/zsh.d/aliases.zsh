@@ -9,6 +9,9 @@ alias mv='mv -i'
 alias sed=gsed
 alias sort=gsort
 alias awk=gawk
+alias grep='ggrep --color=auto --exclude-dir={.bzr,CVS,.git,.hg,.svn,.idea,.tox,.venv,venv}'
+alias egrep='grep -E'
+alias fgrep='grep -F'
 
 #------------------------------------------------------------------------------
 # File Navigation & Management
