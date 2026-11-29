@@ -14,12 +14,16 @@ brew_bundle_files() {
   [[ -f "$CORP_BREWFILE" ]] && printf '%s\n' "$CORP_BREWFILE"
 }
 
-# All taps declared across the Brewfile(s), one per line
+# All taps the Brewfile(s) need, one per line: `tap` lines plus the tap of every
+# fully qualified `brew "owner/repo/formula"` / `cask` entry (lowercase, as `brew tap` prints them)
 brewfile_taps() {
   local file
   while IFS= read -r file; do
-    awk '/^tap /{gsub(/"/, "", $2); print $2}' "$file"
-  done < <(brew_bundle_files)
+    awk -F'"' '
+      /^tap /{print tolower($2)}
+      /^(brew|cask) /{if (split($2, part, "/") == 3) print tolower(part[1] "/" part[2])}
+    ' "$file"
+  done < <(brew_bundle_files) | sort -u
 }
 
 trust_brewfile_taps() {

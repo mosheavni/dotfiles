@@ -168,16 +168,20 @@ while getopts "i" opt; do
   case "$opt" in
   i) INTERACTIVE=true ;;
   *)
-    echo "Usage: $0 [-i]" >&2
+    echo "Usage: $0 [-i] [section...]" >&2
+    echo "Sections: ${UPDATE_SECTIONS[*]}" >&2
     exit 1
     ;;
   esac
 done
+shift $((OPTIND - 1))
 
 if $INTERACTIVE; then
   interactive_select "Select sections to sync (space toggle, enter confirm)" "${UPDATE_SECTIONS[@]}"
 else
-  for section in "${UPDATE_SECTIONS[@]}"; do
+  # No arguments: every section
+  (($#)) || set -- "${UPDATE_SECTIONS[@]}"
+  for section in "$@"; do
     run_section "$section"
   done
 fi

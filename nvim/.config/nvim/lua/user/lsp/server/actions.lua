@@ -30,6 +30,16 @@ local function make_edit(line_start, line_end, new_text)
   }
 end
 
+--- A single `refactor.rewrite` action that replaces one whole line
+---@param title string
+---@param uri string
+---@param line number 0-indexed line to replace
+---@param new_text string replacement, including its trailing newline
+---@return table[] actions
+local function rewrite_line(title, uri, line, new_text)
+  return { { title = title, kind = 'refactor.rewrite', edit = { changes = { [uri] = { make_edit(line, line + 1, new_text) } } } } }
+end
+
 -- Action builder: insert comment above current line (for "next line" ignore directives)
 ---@param opts table { title_fmt, check_existing, format_new, format_merge }
 ---@return table action_builder
@@ -108,17 +118,8 @@ local function create_lint_ignore_generator(config)
 
   return function(context)
     -- Check filetype (nil means all filetypes)
-    if config.filetypes then
-      local ft_match = false
-      for _, ft in ipairs(config.filetypes) do
-        if context.filetype == ft then
-          ft_match = true
-          break
-        end
-      end
-      if not ft_match then
-        return {}
-      end
+    if config.filetypes and not vim.tbl_contains(config.filetypes, context.filetype) then
+      return {}
     end
 
     local cs = vim.bo[context.bufnr].commentstring
@@ -196,46 +197,10 @@ local function revision_branch_comment(context)
 
   if string.find(target_revision_line, 'targetRevision: HEAD') then
     local new_text = indent .. 'targetRevision: ' .. git.get_branch_sync() .. ' # TODO: Change to HEAD before merging\n'
-    return {
-      {
-        title = 'Change branch to current',
-        kind = 'refactor.rewrite',
-        edit = {
-          changes = {
-            [context.uri] = {
-              {
-                range = {
-                  start = { line = target_revision_line_number - 1, character = 0 },
-                  ['end'] = { line = target_revision_line_number, character = 0 },
-                },
-                newText = new_text,
-              },
-            },
-          },
-        },
-      },
-    }
+    return rewrite_line('Change branch to current', context.uri, target_revision_line_number - 1, new_text)
   end
 
-  return {
-    {
-      title = 'Change branch to HEAD',
-      kind = 'refactor.rewrite',
-      edit = {
-        changes = {
-          [context.uri] = {
-            {
-              range = {
-                start = { line = target_revision_line_number - 1, character = 0 },
-                ['end'] = { line = target_revision_line_number, character = 0 },
-              },
-              newText = indent .. 'targetRevision: HEAD\n',
-            },
-          },
-        },
-      },
-    },
-  }
+  return rewrite_line('Change branch to HEAD', context.uri, target_revision_line_number - 1, indent .. 'targetRevision: HEAD\n')
 end
 
 -- Groovy/Jenkinsfile: Toggle function params
@@ -270,25 +235,7 @@ local function toggle_function_params(context)
     final = current_line:gsub([=[(%s*def%s%w+%().*(%).*)]=], '%1Map args=[' .. function_args .. ']%2')
   end
 
-  return {
-    {
-      title = 'Toggle function positional params to map args',
-      kind = 'refactor.rewrite',
-      edit = {
-        changes = {
-          [context.uri] = {
-            {
-              range = {
-                start = { line = row - 1, character = 0 },
-                ['end'] = { line = row, character = 0 },
-              },
-              newText = final .. '\n',
-            },
-          },
-        },
-      },
-    },
-  }
+  return rewrite_line('Toggle function positional params to map args', context.uri, row - 1, final .. '\n')
 end
 
 -- Groovy/Jenkinsfile: Toggle library branch
@@ -302,34 +249,12 @@ local function library_current_branch(context)
     return {}
   end
 
-  local function library_edit(title, new_text)
-    return {
-      {
-        title = title,
-        kind = 'refactor.rewrite',
-        edit = {
-          changes = {
-            [context.uri] = {
-              {
-                range = {
-                  start = { line = 0, character = 0 },
-                  ['end'] = { line = 1, character = 0 },
-                },
-                newText = new_text,
-              },
-            },
-          },
-        },
-      },
-    }
-  end
-
   if string.find(first_line, [[@Library%(['"]utils@]]) then
-    return library_edit('Remove current branch from library', "@Library('utils') _\n")
+    return rewrite_line('Remove current branch from library', context.uri, 0, "@Library('utils') _\n")
   end
 
   local new_line = string.format("@Library('utils@%s') _ // TODO: remove library before merging\n", git.get_branch_sync())
-  return library_edit('Change library to current branch', new_line)
+  return rewrite_line('Change library to current branch', context.uri, 0, new_line)
 end
 
 -- Groovy: npm-groovy-lint ignore diagnostics

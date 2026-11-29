@@ -335,16 +335,47 @@ describe('user.git', function()
     end)
   end)
 
-  describe('git.is_fugitive_status_bufname', function()
-    it('matches fugitive status buffer URLs', function()
-      eq(git.is_fugitive_status_bufname 'fugitive:///Users/me/project/.git//', true)
-      eq(git.is_fugitive_status_bufname 'fugitive:///Users/me/project/.git/worktrees/foo//', true)
+  describe('commit-then-push flows stop when the commit fails', function()
+    local orig_run_git, orig_get_branch
+    local calls
+
+    --- Stub run_git so every git command "exits" with `code`, recording the commands.
+    local function stub_git(code)
+      calls = {}
+      git.run_git = function(args, _, cb)
+        calls[#calls + 1] = args[1]
+        if cb then
+          cb('', code)
+        end
+      end
+      git.get_branch = function(cb)
+        cb 'feat/x'
+      end
+    end
+
+    before_each(function()
+      orig_run_git, orig_get_branch = git.run_git, git.get_branch
+    end)
+    after_each(function()
+      git.run_git, git.get_branch = orig_run_git, orig_get_branch
     end)
 
-    it('rejects stage and object fugitive buffers', function()
-      eq(git.is_fugitive_status_bufname 'fugitive:///Users/me/project/.git//0/README.md', false)
-      eq(git.is_fugitive_status_bufname 'fugitive:///Users/me/project/.git//abc123def456', false)
-      eq(git.is_fugitive_status_bufname '/Users/me/project/README.md', false)
+    it('enter_wip does not push after a failed commit', function()
+      stub_git(1)
+      git.enter_wip()
+      eq(calls, { 'commit' })
+    end)
+
+    it('enter_wip pushes after a successful commit', function()
+      stub_git(0)
+      git.enter_wip()
+      eq(calls, { 'commit', 'push' })
+    end)
+
+    it('first_commit does not push after a failed commit', function()
+      stub_git(1)
+      git.first_commit()
+      eq(calls, { 'commit' })
     end)
   end)
 

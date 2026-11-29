@@ -396,7 +396,7 @@ function M.setup()
   end, {})
 
   require('user.menu').add_actions('Terminal', {
-    ['Open new floating terminal (:Terminal)'] = function()
+    ['Open new terminal (:Terminal)'] = function()
       vim.cmd [[Terminal]]
     end,
     ['Rename current terminal (:TerminalRename)'] = function()

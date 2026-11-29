@@ -169,7 +169,7 @@ this budget gets measured.
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `lsp/config.lua`            | Diagnostic signs/config, client capabilities, `on_attach` keymaps, `vim.lsp.enable` wiring — the real body of `plugins/lsp.lua`.    |
 | `lsp/actions.lua`           | LSP entries for the action menu (code actions, definition, references, rename, ...).                                                |
-| `lsp/server/init.lua`       | The hand-rolled **in-process LSP server** (`create_server()`, commands, config) surfaced through `lsp/user_lsp.lua`.                |
+| `lsp/server/init.lua`       | The hand-rolled **in-process LSP server** (`create_server()`, config) surfaced through `lsp/user_lsp.lua`.                          |
 | `lsp/server/actions.lua`    | Custom code actions served by that server (ported from the old null-ls setup).                                                      |
 | `lsp/server/hover.lua`      | Custom hover providers for that server: comma-separated long numbers, `$ENV` values and `tldr` pages in shell files.                |
 | `lsp/server/shellcheck.lua` | ShellCheck `# shellcheck disable=` code actions (adapted from none-ls-shellcheck).                                                  |

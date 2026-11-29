@@ -11,13 +11,6 @@ M.prnt = function(message, error)
   end)
 end
 
----@param bufname string
----@return boolean
-M.is_fugitive_status_bufname = function(bufname)
-  -- vim-fugitive status buffer URL is fugitive://{git_dir}// (no path after the trailing //)
-  return vim.startswith(bufname, 'fugitive://') and vim.endswith(bufname, '//')
-end
-
 ---Refresh `vim.b[buf].staged_diff_stats` (staged +/- line totals) for a fugitive status buffer.
 ---@param buf integer
 M.refresh_staged_stats = function(buf)
@@ -36,44 +29,11 @@ M.refresh_staged_stats = function(buf)
   end)
 end
 
-M.get_fugitive_buffer = function()
-  local candidates = {}
-  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-    local bufname = vim.api.nvim_buf_get_name(buf)
-    if M.is_fugitive_status_bufname(bufname) then
-      candidates[#candidates + 1] = buf
-    end
-  end
-  if #candidates == 0 then
-    return nil
-  end
-  if #candidates == 1 or vim.fn.exists '*FugitiveGitDir' ~= 1 then
-    return candidates[1]
-  end
-  local git_dir = vim.fn.FugitiveGitDir()
-  if git_dir == '' then
-    return candidates[1]
-  end
-  for _, buf in ipairs(candidates) do
-    local matches = vim.api.nvim_buf_call(buf, function()
-      return vim.fn.FugitiveGitDir() == git_dir
-    end)
-    if matches then
-      return buf
-    end
-  end
-  return candidates[1]
-end
-
 M.reload_fugitive_index = function()
   vim.schedule(function()
+    -- undefined until fugitive is loaded, and until then there is no status buffer to refresh
     if vim.fn.exists '*FugitiveDidChange' == 1 then
       pcall(vim.fn.FugitiveDidChange)
-      return
-    end
-    local buf = M.get_fugitive_buffer()
-    if buf and vim.api.nvim_buf_is_valid(buf) then
-      vim.api.nvim_buf_call(buf, vim.cmd.edit)
     end
   end)
 end
@@ -113,6 +73,17 @@ M.run_git = function(args, msg, cb, opts)
     end
     M.reload_fugitive_index()
   end)
+end
+
+--- Wrap a `run_git` callback so it runs only when the git command succeeded.
+---@param cb fun(stdout: string)
+---@return fun(stdout: string, code: integer)
+local function on_success(cb)
+  return function(stdout, code)
+    if code == 0 then
+      cb(stdout)
+    end
+  end
 end
 
 ---@param args string[]
@@ -528,7 +499,7 @@ M.create_new_branch = function(branch_opts)
     if not input then
       return M.prnt 'Canceled.'
     end
-    if not input:match '^[a-zA-Z0-9_-]+$' then
+    if not input:match '^[a-zA-Z0-9_/-]+$' then
       return M.prnt('Invalid branch name', vim.log.levels.ERROR)
     end
     M.run_git({ 'checkout', '-b', input }, 'Creating new branch: ' .. input)
@@ -557,15 +528,25 @@ end
 
 M.first_commit = function()
   M.get_branch(function(branch)
-    M.run_git({ 'commit', '--quiet', '-m', branch }, 'Committing: ' .. branch, function()
-      M.run_git({ 'push', '-u', 'origin', branch }, 'Pushing: ' .. branch, M.create_pull_request)
-    end)
+    M.run_git(
+      { 'commit', '--quiet', '-m', branch },
+      'Committing: ' .. branch,
+      on_success(function()
+        M.run_git({ 'push', '-u', 'origin', branch }, 'Pushing: ' .. branch, on_success(M.create_pull_request))
+      end)
+    )
   end)
 end
 
 M.enter_wip = function()
   local msg = string.format('%s work in progress %s', utils.random_emoji(), vim.fn.strftime '%c')
-  M.run_git({ 'commit', '--quiet', '-m', msg }, 'Committing: ' .. msg, M.push)
+  M.run_git(
+    { 'commit', '--quiet', '-m', msg },
+    'Committing: ' .. msg,
+    on_success(function()
+      M.push()
+    end)
+  )
 end
 
 ---------------
@@ -611,38 +592,54 @@ M.ui_select_create_tag = function()
     if not tag_name then
       return M.prnt 'Canceled.'
     end
-    M.run_git({ 'tag', tag_name }, 'Creating tag: ' .. tag_name, function()
-      with_ui_select({ 'Yes', 'No' }, { prompt = 'Push❯ ' }, function(choice)
-        if choice == 'Yes' then
-          M.prnt('Pushing tag ' .. tag_name .. '...')
-          M.run_git({ 'push', '--tags' }, nil, function()
-            M.prnt('Tag ' .. tag_name .. ' created and pushed.')
-          end)
-        else
-          M.prnt('Tag ' .. tag_name .. ' created.')
-        end
+    M.run_git(
+      { 'tag', tag_name },
+      'Creating tag: ' .. tag_name,
+      on_success(function()
+        with_ui_select({ 'Yes', 'No' }, { prompt = 'Push❯ ' }, function(choice)
+          if choice == 'Yes' then
+            M.prnt('Pushing tag ' .. tag_name .. '...')
+            M.run_git(
+              { 'push', '--tags' },
+              nil,
+              on_success(function()
+                M.prnt('Tag ' .. tag_name .. ' created and pushed.')
+              end)
+            )
+          else
+            M.prnt('Tag ' .. tag_name .. ' created.')
+          end
+        end)
       end)
-    end)
+    )
   end)
 end
 
 M.ui_select_delete_tag = function()
   M.ui_select_tags(function(tag)
     M.prnt('Deleting tag ' .. tag .. ' locally...')
-    M.run_git({ 'tag', '-d', tag }, nil, function()
-      with_ui_select({ 'Yes', 'No' }, { prompt = 'Delete tag ' .. tag .. ' from remote❯ ' }, function(choice)
-        if choice == 'Yes' then
-          M.ui_select_remotes(function(remote)
-            M.prnt('Deleting tag ' .. tag .. ' from remote ' .. remote .. '...')
-            M.run_git({ 'push', remote, ':refs/tags/' .. tag }, nil, function()
-              M.prnt('Tag ' .. tag .. ' deleted from local and remote.')
+    M.run_git(
+      { 'tag', '-d', tag },
+      nil,
+      on_success(function()
+        with_ui_select({ 'Yes', 'No' }, { prompt = 'Delete tag ' .. tag .. ' from remote❯ ' }, function(choice)
+          if choice == 'Yes' then
+            M.ui_select_remotes(function(remote)
+              M.prnt('Deleting tag ' .. tag .. ' from remote ' .. remote .. '...')
+              M.run_git(
+                { 'push', remote, ':refs/tags/' .. tag },
+                nil,
+                on_success(function()
+                  M.prnt('Tag ' .. tag .. ' deleted from local and remote.')
+                end)
+              )
             end)
-          end)
-        else
-          M.prnt('Tag ' .. tag .. ' deleted only locally.')
-        end
+          else
+            M.prnt('Tag ' .. tag .. ' deleted only locally.')
+          end
+        end)
       end)
-    end)
+    )
   end)
 end
 

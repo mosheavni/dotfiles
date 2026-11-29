@@ -69,14 +69,8 @@ return function()
       return ''
     end
 
-    local diagnostics = vim.diagnostic.get(0)
-    local counts = { ERROR = 0, WARN = 0, INFO = 0, HINT = 0 }
-
-    for _, diagnostic in ipairs(diagnostics) do
-      local severity = vim.diagnostic.severity[diagnostic.severity]
-      counts[severity] = counts[severity] + 1
-    end
-
+    -- keyed by severity number; severities with no diagnostics are absent
+    local counts = vim.diagnostic.count(0)
     local result = {}
     local signs = { ERROR = '', WARN = '', INFO = '', HINT = '󰌶' }
 
@@ -88,8 +82,9 @@ return function()
     }
 
     for _, severity in ipairs { 'ERROR', 'WARN', 'INFO', 'HINT' } do
-      if counts[severity] > 0 then
-        table.insert(result, string.format('%%#%s#%s %d', hls[severity], signs[severity], counts[severity]))
+      local count = counts[vim.diagnostic.severity[severity]]
+      if count then
+        table.insert(result, string.format('%%#%s#%s %d', hls[severity], signs[severity], count))
       end
     end
 

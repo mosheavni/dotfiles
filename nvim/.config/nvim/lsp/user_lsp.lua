@@ -27,5 +27,4 @@ return {
     'yaml',
     'zsh',
   },
-  commands = server.commands,
 }

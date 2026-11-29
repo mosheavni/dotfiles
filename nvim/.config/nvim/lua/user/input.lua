@@ -24,6 +24,8 @@ local function normalize_mode(mode)
 end
 
 local hl_ns = vim.api.nvim_create_namespace 'simple-input'
+local WINHIGHLIGHT =
+  'NormalFloat:SimpleInputNormal,FloatBorder:SimpleInputBorder,FloatTitle:SimpleInputTitle,CursorLine:SimpleInputNormal,CursorColumn:SimpleInputNormal'
 
 -- Configuration
 local config = {
@@ -238,25 +240,29 @@ function M.input(opts, on_confirm)
   -- Create floating window
   local border = window_border()
 
-  local win_opts = {
-    relative = relative,
-    width = width,
-    height = height,
-    row = row,
-    col = col,
-    style = 'minimal',
-    border = border,
-    title = float_title(prompt),
-    title_pos = config.title_pos,
-    noautocmd = true,
-    zindex = zindex,
-  }
-  if near_cursor then
-    win_opts.win = anchor_win
-    win_opts.bufpos = anchor_bufpos
+  --- Float config for the given geometry; shared by the initial open and every relayout.
+  local function float_config(float_width, float_row, float_col)
+    local float = {
+      relative = relative,
+      width = float_width,
+      height = height,
+      row = float_row,
+      col = float_col,
+      style = 'minimal',
+      border = border,
+      title = float_title(prompt),
+      title_pos = config.title_pos,
+      zindex = zindex,
+    }
+    if near_cursor then
+      float.win = anchor_win
+      float.bufpos = anchor_bufpos
+    end
+    return float
   end
 
-  local win = vim.api.nvim_open_win(buf, true, win_opts)
+  -- `noautocmd` is only valid when opening a window
+  local win = vim.api.nvim_open_win(buf, true, vim.tbl_extend('force', float_config(width, row, col), { noautocmd = true }))
 
   -- Explicitly clear statusline for this floating window
   vim.api.nvim_set_option_value('statusline', '', { win = win })
@@ -264,8 +270,7 @@ function M.input(opts, on_confirm)
   -- Set window options using vim.wo (newer API)
   -- Use window-local call to ensure options are set
   vim.api.nvim_win_call(win, function()
-    vim.wo.winhighlight =
-      'NormalFloat:SimpleInputNormal,FloatBorder:SimpleInputBorder,FloatTitle:SimpleInputTitle,CursorLine:SimpleInputNormal,CursorColumn:SimpleInputNormal'
+    vim.wo.winhighlight = WINHIGHLIGHT
     vim.wo.cursorline = false
     vim.wo.cursorcolumn = false
     vim.wo.number = false
@@ -356,22 +361,7 @@ function M.input(opts, on_confirm)
       new_row = config.row or math.floor((win_height - height) / 2) - 2
     end
 
-    local win_config = {
-      relative = relative,
-      width = new_width,
-      height = height,
-      row = new_row,
-      col = new_col,
-      style = 'minimal',
-      border = border,
-      title = float_title(prompt),
-      title_pos = config.title_pos,
-      zindex = zindex,
-    }
-    if near_cursor then
-      win_config.win = anchor_win
-      win_config.bufpos = anchor_bufpos
-    end
+    local win_config = float_config(new_width, new_row, new_col)
     local footer = completion_footer()
     if footer then
       win_config.footer = footer
@@ -391,8 +381,7 @@ function M.input(opts, on_confirm)
       setup_highlights()
       if vim.api.nvim_win_is_valid(win) then
         vim.api.nvim_win_call(win, function()
-          vim.wo.winhighlight =
-            'NormalFloat:SimpleInputNormal,FloatBorder:SimpleInputBorder,FloatTitle:SimpleInputTitle,CursorLine:SimpleInputNormal,CursorColumn:SimpleInputNormal'
+          vim.wo.winhighlight = WINHIGHLIGHT
         end)
       end
       refresh_highlights()
