@@ -8,22 +8,26 @@ local notify_stub = require 'tests.notify_stub'
 local package_json = require 'user.run-buffer.handlers.package_json'
 local eq = assert.are.same
 
----@param fn (fun(...): string?|nil)?|nil
-local function set_start_ls_stub(fn)
-  ---@diagnostic disable-next-line: duplicate-set-field
-  _G.start_ls = fn
+local stubs = {} -- { table, key, original value }, restored after each test
+
+--- Replace `tbl[key]` for the current test only.
+local function stub(tbl, key, value)
+  table.insert(stubs, { tbl, key, tbl[key] })
+  tbl[key] = value
 end
 
----@param fn fun(cmd: string|string[], opts?: table): integer
-local function set_jobstart_stub(fn)
-  ---@diagnostic disable-next-line: duplicate-set-field
-  vim.fn.jobstart = fn
+--- Stub user.git so the repository root is `dir`.
+local function stub_toplevel(dir)
+  stub(package.loaded, 'user.git', {
+    get_toplevel_sync = function()
+      return dir
+    end,
+  })
 end
 
----@param fn fun(textlist: string[]): integer
-local function set_inputlist_stub(fn)
-  ---@diagnostic disable-next-line: duplicate-set-field
-  vim.fn.inputlist = fn
+--- Write a fixture file containing exactly `text`.
+local function write_file(path, text)
+  vim.fn.writefile(vim.split(text, '\n'), path, 'b')
 end
 
 local function fresh_unnamed_buffer()
@@ -33,8 +37,7 @@ local function fresh_unnamed_buffer()
 end
 
 local function fresh_named_buffer(path, ft)
-  local f = assert(io.open(path, 'w'))
-  f:close()
+  vim.fn.writefile({}, path)
   vim.cmd 'enew'
   vim.api.nvim_buf_set_name(0, path)
   vim.bo.buftype = ''
@@ -48,8 +51,7 @@ local function sync_result(ft, file_name, first_line)
     vim.fn.mkdir(parent, 'p')
   end
   if vim.fn.filereadable(file_name) == 0 then
-    local f = assert(io.open(file_name, 'w'))
-    f:close()
+    vim.fn.writefile({}, file_name)
   end
   vim.cmd 'enew'
   vim.api.nvim_buf_set_name(0, file_name)
@@ -64,18 +66,20 @@ local function sync_result(ft, file_name, first_line)
 end
 
 describe('user.run-buffer', function()
-  local original_start_ls
   local notify
   local notifications
 
   before_each(function()
-    original_start_ls = _G.start_ls
     notify = notify_stub.install()
     notifications = notify.messages
   end)
 
   after_each(function()
-    _G.start_ls = original_start_ls
+    for i = #stubs, 1, -1 do
+      local s = stubs[i]
+      s[1][s[2]] = s[3]
+    end
+    stubs = {}
     notify_stub.restore(notify)
     pcall(function()
       vim.cmd 'bwipeout!'
@@ -102,7 +106,7 @@ describe('user.run-buffer', function()
 
     it('does not call _G.start_ls when buffer already has a name', function()
       local called = false
-      set_start_ls_stub(function()
+      stub(_G, 'start_ls', function()
         called = true
       end)
       local tmp = vim.fn.tempname() .. '.sh'
@@ -116,7 +120,7 @@ describe('user.run-buffer', function()
   describe('buffer.filename_and_ft - unnamed buffer (regression guards)', function()
     it('calls _G.start_ls with `true` so a tempfile is written (REGRESSION GUARD)', function()
       local received_args
-      set_start_ls_stub(function(...)
+      stub(_G, 'start_ls', function(...)
         received_args = { ... }
         vim.bo.modified = false
         return '/tmp/run-buffer-test.sh'
@@ -128,7 +132,7 @@ describe('user.run-buffer', function()
     end)
 
     it('returns the path that _G.start_ls produced', function()
-      set_start_ls_stub(function()
+      stub(_G, 'start_ls', function()
         vim.bo.modified = false
         return '/tmp/run-buffer-test.sh'
       end)
@@ -141,7 +145,7 @@ describe('user.run-buffer', function()
 
     it('propagates the existing filetype onto the buffer before calling start_ls', function()
       local observed_ft
-      set_start_ls_stub(function()
+      stub(_G, 'start_ls', function()
         observed_ft = vim.bo.filetype
         vim.bo.modified = false
         return '/tmp/run-buffer-test.py'
@@ -155,7 +159,7 @@ describe('user.run-buffer', function()
     end)
 
     it('notifies (not silently no-ops) when _G.start_ls returns nil (CONTRACT GUARD)', function()
-      set_start_ls_stub(function()
+      stub(_G, 'start_ls', function()
         return nil
       end)
       fresh_unnamed_buffer()
@@ -169,7 +173,7 @@ describe('user.run-buffer', function()
     end)
 
     it('notifies when _G.start_ls returns an empty string', function()
-      set_start_ls_stub(function()
+      stub(_G, 'start_ls', function()
         return ''
       end)
       fresh_unnamed_buffer()
@@ -180,7 +184,7 @@ describe('user.run-buffer', function()
     end)
 
     it('notifies when _G.start_ls is not defined at all', function()
-      set_start_ls_stub(nil)
+      stub(_G, 'start_ls', nil)
       fresh_unnamed_buffer()
 
       local path = buffer.filename_and_ft()
@@ -192,25 +196,8 @@ describe('user.run-buffer', function()
   end)
 
   describe('command.build result cwd', function()
-    local original_git
-    local original_gh
-
-    before_each(function()
-      original_git = package.loaded['user.git']
-      original_gh = package.loaded['user.gh-actions']
-    end)
-
-    after_each(function()
-      package.loaded['user.git'] = original_git
-      package.loaded['user.gh-actions'] = original_gh
-    end)
-
     it('yaml.precommit runs pre-commit from git repo root', function()
-      package.loaded['user.git'] = {
-        get_toplevel_sync = function()
-          return '/repo'
-        end,
-      }
+      stub_toplevel '/repo'
       local config = '/repo/.pre-commit-config.yaml'
       local result = command.build('yaml.precommit', config)
       eq(result.cmd, 'pre-commit run --all-files')
@@ -219,16 +206,12 @@ describe('user.run-buffer', function()
     end)
 
     it('yaml.ghaction includes git repo root when spawning', function()
-      package.loaded['user.git'] = {
-        get_toplevel_sync = function()
-          return '/repo'
-        end,
-      }
-      package.loaded['user.gh-actions'] = {
+      stub_toplevel '/repo'
+      stub(package.loaded, 'user.gh-actions', {
         build_act_cmd = function()
           return 'act -W /repo/.github/workflows/ci.yml'
         end,
-      }
+      })
       local workflow = '/repo/.github/workflows/ci.yml'
       local result = command.build('yaml.ghaction', workflow)
       eq(result.cwd, '/repo')
@@ -287,37 +270,35 @@ describe('user.run-buffer', function()
     end)
 
     it('lua reloads the buffer and does not return a shell command', function()
-      local original_cmd = vim.cmd
       local called
-      vim.cmd = setmetatable({}, {
-        __call = function(_, arg)
-          called = arg
-        end,
-      })
+      stub(
+        vim,
+        'cmd',
+        setmetatable({}, {
+          __call = function(_, arg)
+            called = arg
+          end,
+        })
+      )
 
       local result = sync_result('lua', '/tmp/nvim/lua/user/foo.lua', '')
       eq(result.cmd, nil)
       eq(result.spawn, false)
       eq(called, 'luafile %')
-
-      vim.cmd = original_cmd
     end)
 
     it('groovy validates via jenkins-validate and does not return a shell command', function()
-      local original_jv = package.loaded['user.jenkins-validate']
       local called = false
-      package.loaded['user.jenkins-validate'] = {
+      stub(package.loaded, 'user.jenkins-validate', {
         validate = function()
           called = true
         end,
-      }
+      })
 
       local result = sync_result('groovy', '/tmp/Jenkinsfile', '')
       eq(result.cmd, nil)
       eq(result.spawn, false)
       assert.is_true(called)
-
-      package.loaded['user.jenkins-validate'] = original_jv
     end)
 
     it('uses the file path when the shebang is present', function()
@@ -326,16 +307,14 @@ describe('user.run-buffer', function()
     end)
 
     it('markdown starts mdserve on a free port and does not return a shell command', function()
-      local original_jobstart = vim.fn.jobstart
-      local original_system = vim.fn.system
       local received
-      set_jobstart_stub(function(cmd, opts)
+      stub(vim.fn, 'jobstart', function(cmd, opts)
         received = { cmd = cmd, opts = opts }
         return 42
       end)
-      vim.fn.system = function()
+      stub(vim.fn, 'system', function()
         return ''
-      end
+      end)
 
       local result = sync_result('markdown', '/tmp/readme.md', '')
       eq(result.cmd, nil)
@@ -351,64 +330,42 @@ describe('user.run-buffer', function()
       })
       eq(received.opts.detach, nil)
       eq(type(received.opts.on_exit), 'function')
-
-      vim.fn.jobstart = original_jobstart
-      vim.fn.system = original_system
     end)
 
     it('yaml.ghaction uses gh-actions to build the act command', function()
-      local original_gh = package.loaded['user.gh-actions']
-      local original_git = package.loaded['user.git']
       local workflow = '/repo/.github/workflows/ci.yml'
-      package.loaded['user.gh-actions'] = {
+      stub(package.loaded, 'user.gh-actions', {
         build_act_cmd = function(path)
           eq(path, workflow)
           return 'act --defaultbranch=master -W /repo/.github/workflows/ci.yml -e /tmp/event.json'
         end,
-      }
-      package.loaded['user.git'] = {
-        get_toplevel_sync = function()
-          return '/repo'
-        end,
-      }
+      })
+      stub_toplevel '/repo'
 
       local result = command.build('yaml.ghaction', workflow)
       eq(result.cmd, 'act --defaultbranch=master -W /repo/.github/workflows/ci.yml -e /tmp/event.json')
       eq(result.spawn, true)
       eq(result.cwd, '/repo')
-
-      package.loaded['user.gh-actions'] = original_gh
-      package.loaded['user.git'] = original_git
     end)
 
     it('yaml.precommit breaks when not in a git repository', function()
-      local original_git = package.loaded['user.git']
-      package.loaded['user.git'] = {
-        get_toplevel_sync = function()
-          return ''
-        end,
-      }
+      stub_toplevel ''
 
       local result = command.build('yaml.precommit', '/tmp/.pre-commit-config.yaml')
       eq(result.cmd, nil)
       eq(result.spawn, false)
-
-      package.loaded['user.git'] = original_git
     end)
 
     it('yaml.ghaction breaks when gh-actions returns nil', function()
-      local original_gh = package.loaded['user.gh-actions']
-      package.loaded['user.gh-actions'] = {
+      stub(package.loaded, 'user.gh-actions', {
         build_act_cmd = function()
           return nil
         end,
-      }
+      })
 
       local result = command.build('yaml.ghaction', '/repo/.github/workflows/ci.yml')
       eq(result.cmd, nil)
       eq(result.spawn, false)
-
-      package.loaded['user.gh-actions'] = original_gh
     end)
 
     it('requirements runs pip install -r', function()
@@ -421,20 +378,14 @@ describe('user.run-buffer', function()
 
     it('make returns the selected target command', function()
       local makefile_path = vim.fn.tempname()
-      local f = assert(io.open(makefile_path, 'w'))
-      f:write 'all:\n\ntest:\n'
-      f:close()
-
-      local original_inputlist = vim.fn.inputlist
-      set_inputlist_stub(function()
+      write_file(makefile_path, 'all:\n\ntest:\n')
+      stub(vim.fn, 'inputlist', function()
         return 2
       end)
 
       local result = sync_result('make', makefile_path, '')
       eq(result.cmd, 'make test')
       eq(result.spawn, true)
-
-      vim.fn.inputlist = original_inputlist
       os.remove(makefile_path)
     end)
 
@@ -442,12 +393,8 @@ describe('user.run-buffer', function()
       local dir = vim.fn.tempname()
       vim.fn.mkdir(dir, 'p')
       local pkg_path = dir .. '/package.json'
-      local f = assert(io.open(pkg_path, 'w'))
-      f:write '{"scripts":{"build":"tsc","test":"jest"}}'
-      f:close()
-
-      local original_inputlist = vim.fn.inputlist
-      set_inputlist_stub(function()
+      write_file(pkg_path, '{"scripts":{"build":"tsc","test":"jest"}}')
+      stub(vim.fn, 'inputlist', function()
         return 2
       end)
 
@@ -455,38 +402,31 @@ describe('user.run-buffer', function()
       eq(result.cmd, 'npm run test')
       eq(result.spawn, true)
       eq(result.cwd, nil)
-
-      vim.fn.inputlist = original_inputlist
       vim.fn.delete(dir, 'rf')
     end)
   end)
 
   describe('make.pick_make_cmd', function()
     local makefile_path
-    local original_inputlist
 
     before_each(function()
       makefile_path = vim.fn.tempname()
-      local f = assert(io.open(makefile_path, 'w'))
-      f:write 'all:\n\ntest:\n'
-      f:close()
-      original_inputlist = vim.fn.inputlist
+      write_file(makefile_path, 'all:\n\ntest:\n')
     end)
 
     after_each(function()
-      vim.fn.inputlist = original_inputlist
       os.remove(makefile_path)
     end)
 
     it('returns make <target> for the selected index', function()
-      set_inputlist_stub(function()
+      stub(vim.fn, 'inputlist', function()
         return 2
       end)
       eq(make.pick_make_cmd(makefile_path), 'make test')
     end)
 
     it('returns nil when the picker is cancelled', function()
-      set_inputlist_stub(function()
+      stub(vim.fn, 'inputlist', function()
         return -1
       end)
       eq(make.pick_make_cmd(makefile_path), nil)
@@ -494,11 +434,9 @@ describe('user.run-buffer', function()
 
     it('skips the picker when there is only one target', function()
       local single = vim.fn.tempname()
-      local sf = assert(io.open(single, 'w'))
-      sf:write 'all:\n'
-      sf:close()
+      write_file(single, 'all:\n')
       local called = false
-      set_inputlist_stub(function()
+      stub(vim.fn, 'inputlist', function()
         called = true
         return 1
       end)
@@ -513,8 +451,9 @@ describe('user.run-buffer', function()
 
     before_each(function()
       makefile_path = vim.fn.tempname()
-      local f = assert(io.open(makefile_path, 'w'))
-      f:write [[
+      write_file(
+        makefile_path,
+        [[
 .PHONY: all test prepare clean
 
 NVIM_DIR := nvim/.config/nvim
@@ -530,7 +469,7 @@ test: prepare
 clean:
 	rm -rf ../plenary.nvim
 ]]
-      f:close()
+      )
     end)
 
     after_each(function()
@@ -559,21 +498,13 @@ clean:
 
   describe('package_json.pick_script_cmd', function()
     local pkg_path
-    local original_inputlist
 
     local function write_pkg(contents)
       pkg_path = vim.fn.tempname()
-      local f = assert(io.open(pkg_path, 'w'))
-      f:write(contents)
-      f:close()
+      write_file(pkg_path, contents)
     end
 
-    before_each(function()
-      original_inputlist = vim.fn.inputlist
-    end)
-
     after_each(function()
-      vim.fn.inputlist = original_inputlist
       if pkg_path then
         os.remove(pkg_path)
         pkg_path = nil
@@ -582,7 +513,7 @@ clean:
 
     it('returns npm run <script> for the selected index', function()
       write_pkg '{"scripts":{"build":"tsc","test":"jest"}}'
-      set_inputlist_stub(function()
+      stub(vim.fn, 'inputlist', function()
         return 2
       end)
       eq(package_json.pick_script_cmd(pkg_path), 'npm run test')
@@ -590,7 +521,7 @@ clean:
 
     it('returns nil when the picker is cancelled', function()
       write_pkg '{"scripts":{"build":"tsc","test":"jest"}}'
-      set_inputlist_stub(function()
+      stub(vim.fn, 'inputlist', function()
         return 0
       end)
       eq(package_json.pick_script_cmd(pkg_path), nil)
@@ -599,7 +530,7 @@ clean:
     it('skips the picker when there is only one script', function()
       write_pkg '{"scripts":{"build":"tsc"}}'
       local called = false
-      set_inputlist_stub(function()
+      stub(vim.fn, 'inputlist', function()
         called = true
         return 1
       end)
@@ -626,9 +557,7 @@ clean:
 
     it('lists scripts sorted by name', function()
       pkg_path = vim.fn.tempname()
-      local f = assert(io.open(pkg_path, 'w'))
-      f:write '{"scripts":{"test":"jest","build":"tsc","lint":"eslint"}}'
-      f:close()
+      write_file(pkg_path, '{"scripts":{"test":"jest","build":"tsc","lint":"eslint"}}')
       local options = package_json.get_script_options(pkg_path)
       local values = vim.tbl_map(function(o)
         return o.value
@@ -638,9 +567,7 @@ clean:
 
     it('returns an empty list when scripts is missing', function()
       pkg_path = vim.fn.tempname()
-      local f = assert(io.open(pkg_path, 'w'))
-      f:write '{"name":"x"}'
-      f:close()
+      write_file(pkg_path, '{"name":"x"}')
       eq(package_json.get_script_options(pkg_path), {})
     end)
 
@@ -727,9 +654,7 @@ clean:
 
     it('does not spawn when no Chart.yaml exists above the file', function()
       local orphan = vim.fn.tempname() .. '.yaml'
-      local f = assert(io.open(orphan, 'w'))
-      f:write 'kind: Pod'
-      f:close()
+      write_file(orphan, 'kind: Pod')
       local result = command.build('helm', orphan)
       eq(result.spawn, false)
       os.remove(orphan)

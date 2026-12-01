@@ -20,14 +20,10 @@ dry_or_run() {
   fi
 }
 
+# All Brewfiles as one stream (awk 1 adds a missing final newline, so entries never merge)
 combined_brewfile() {
-  local tmp file
-  tmp=$(mktemp)
-  while IFS= read -r file; do
-    cat "$file" >>"$tmp"
-    echo >>"$tmp"
-  done < <(brew_bundle_files)
-  echo "$tmp"
+  local file
+  while IFS= read -r file; do awk 1 "$file"; done < <(brew_bundle_files)
 }
 
 # ── sections ─────────────────────────────────────────────────────────────────
@@ -79,20 +75,14 @@ cleanup_brew() {
   fi
 
   log "brew — remove formulae/casks not in Brewfile(s)"
-  local bundle_file
-  bundle_file=$(combined_brewfile)
-  # Expand path now — RETURN trap runs after locals are unset (set -u would fail)
-  # shellcheck disable=SC2064
-  trap "rm -f $(printf '%q' "$bundle_file")" RETURN
-
   if $DRY_RUN; then
     # cleanup without --force exits 1 when it finds candidates; don't let
     # set -e kill the remaining dry-run sections
-    brew bundle cleanup --file="$bundle_file" || true
+    combined_brewfile | brew bundle cleanup --file=- || true
     return
   fi
 
-  brew bundle cleanup --file="$bundle_file" --force
+  combined_brewfile | brew bundle cleanup --file=- --force
 }
 
 cleanup_asdf() {
@@ -204,12 +194,10 @@ shift $((OPTIND - 1))
 
 if $INTERACTIVE; then
   interactive_select "Select cleanups to run (space toggle, enter confirm)" "${CLEANUP_SECTIONS[@]}"
-elif [[ $# -gt 0 ]]; then
-  for section in "$@"; do
-    run_section "$section"
-  done
 else
-  for section in "${CLEANUP_SECTIONS[@]}"; do
+  # No arguments: every section
+  (($#)) || set -- "${CLEANUP_SECTIONS[@]}"
+  for section in "$@"; do
     run_section "$section"
   done
 fi
