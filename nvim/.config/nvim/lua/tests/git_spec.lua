@@ -477,6 +477,12 @@ describe('user.git', function()
       eq({ [tmp .. '/repo'] = 'main' }, git.get_worktree_branches_sync(tmp .. '/repo'))
     end)
 
+    it('skips prunable worktrees whose directory is gone', function()
+      git.add_worktree(tmp .. '/wt-gone', 'gone')
+      vim.fn.delete(tmp .. '/wt-gone', 'rf')
+      eq({ [tmp .. '/repo'] = 'main' }, git.get_worktree_branches_sync(tmp .. '/repo'))
+    end)
+
     it('returns nil when the branch is already checked out', function()
       assert.is_nil(git.add_worktree(tmp .. '/wt-dup', 'main'))
     end)

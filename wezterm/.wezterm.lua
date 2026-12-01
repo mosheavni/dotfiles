@@ -115,6 +115,9 @@ config.keys = { -- Unmap Option+Enter
   -- command palette
   { key = 'P', mods = 'CTRL|SHIFT', action = act.ActivateCommandPalette },
 
+  -- activate copy mode
+  { key = 'C', mods = 'CMD|SHIFT', action = act.ActivateCopyMode },
+
   -- copy the last command's output straight to the clipboard (no selection needed)
   {
     key = 'O',

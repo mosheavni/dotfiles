@@ -258,7 +258,7 @@ M.get_worktree_branches_sync = function(cwd)
   local branches = {}
   for block in ((M.run_git_sync({ 'worktree', 'list', '--porcelain' }, nil, { cwd = cwd }).stdout or '') .. '\n'):gmatch '(.-)\n\n' do
     local path = block:match 'worktree ([^\n]+)'
-    if path then
+    if path and not block:find '\nprunable' then
       branches[path] = block:match 'branch refs/heads/([^\n]+)' or (block:find 'detached' and 'detached') or nil
     end
   end

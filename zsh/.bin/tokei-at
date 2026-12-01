@@ -15,12 +15,107 @@ for rev in "${@:-HEAD}"; do
 done
 
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+# shellcheck disable=SC2046 # one pid per word
+trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$tmp"' EXIT
+prefix=$(git rev-parse --show-prefix) # count only the cwd subtree, as before
 
-for sha in "${shas[@]}"; do
-  find "$tmp" -mindepth 1 -delete
-  git archive "$sha" | tar -x -C "$tmp"
-  printf '%s %7s  %s\n' "$(git show -s --format='%h %as' "$sha")" \
-    "$(tokei "$tmp" --hidden --no-ignore --output json | jq '.Total.code')" \
-    "$(git show -s --format=%s "$sha")"
+# Code column of tokei's Total row, read in bash: a jq call per count costs more than tokei.
+tk() {
+  local name code
+  tokei "$@" --hidden --no-ignore --compact | while read -r name _ _ code _; do
+    if [[ $name == Total ]]; then echo "$code"; fi
+  done
+}
+
+# Code lines in those of the given paths that are regular files. Symlinks are
+# skipped because tokei's directory walk skips them too.
+code() {
+  local f files=()
+  for f; do [[ -f $f && ! -L $f ]] && files+=("$f"); done
+  if ((${#files[@]})); then tk "${files[@]}"; else echo 0; fi
+}
+
+# count <dir> <sha>...: one row per commit. Only the first commit is counted in
+# full; each later one adds the difference in the files it changed (much faster).
+count() {
+  local dir=$1 prev='' sha loc=0 before changed f
+  shift
+  mkdir -p "$dir/tree"
+  for sha; do
+    changed=()
+    [[ $prev ]] && while IFS= read -r -d '' f; do changed+=("$dir/tree/$f"); done < <(
+      git diff-tree -r -z --name-only --no-renames "$prev" "$sha" -- ":/$prefix"
+    )
+    # More files than this could overflow the argument list, so count in full.
+    if [[ $prev ]] && ((${#changed[@]} <= 500)); then before=$(code "${changed[@]}"); fi
+    # Private index + work tree: each commit rewrites only the files that changed.
+    GIT_INDEX_FILE=$dir/index git --work-tree="$dir/tree" read-tree --reset -u "$sha"
+    if [[ $prev ]] && ((${#changed[@]} <= 500)); then
+      loc=$((loc - before + $(code "${changed[@]}")))
+    else
+      loc=$(tk "$dir/tree/$prefix")
+    fi
+    read -r hash date subject < <(git show -s --format='%h %as %s' "$sha")
+    printf '%s %s %7s  %s\n' "$hash" "$date" "$loc" "$subject"
+    prev=$sha
+  done
+  # Self-check: the running total must match a full count of the last commit.
+  [[ $loc == "$(tk "$dir/tree/$prefix")" ]] || {
+    echo "tokei-at: incremental count is wrong at $sha" >&2
+    return 1
+  }
+}
+
+# Contiguous chunks of commits, counted in parallel and printed in order.
+workers=8 pids=()
+per=$(((${#shas[@]} + workers - 1) / workers))
+for ((w = 0; w * per < ${#shas[@]}; w++)); do
+  count "$tmp/$w" "${shas[@]:w*per:per}" >"$tmp/$w.rows" &
+  pids+=($!)
 done
+for w in "${!pids[@]}"; do
+  wait "${pids[w]}"
+  tee -a "$tmp/rows" <"$tmp/$w.rows"
+done
+
+# Interactive graph in the browser (zoom, hover), skipped when piped or for one commit.
+[[ -t 1 ]] && ((${#shas[@]} > 1)) || exit 0
+html=${TMPDIR:-/tmp}/tokei-at.html # throwaway, overwritten on every run
+{
+  cat <<'EOF'
+<!doctype html><meta charset="utf-8"><title>tokei-at</title>
+<body style="margin:0"><div id="graph" style="height:100vh"></div>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<script>
+const rows =
+EOF
+  # <: a "</script>" in a commit subject must not end the script block.
+  jq -Rn '[inputs | capture("^(?<hash>\\S+) (?<date>\\S+) +(?<loc>\\d+)  (?<subject>.*)$") | .loc |= tonumber]' \
+    "$tmp/rows" | sed 's/</\\u003c/g'
+  cat <<'EOF'
+const chart = echarts.init(document.getElementById("graph"));
+chart.setOption({
+  // "axis": the tooltip follows the cursor along the line, no need to hit a point.
+  tooltip: {
+    trigger: "axis",
+    formatter: ([p]) => {
+      const r = rows[p.dataIndex];
+      return `<b>${r.loc.toLocaleString()}</b> LoC<br>${r.date} ${r.hash}<br>${echarts.format.encodeHTML(r.subject)}`;
+    },
+  },
+  grid: {left: 90, right: 40, top: 30, bottom: 110},
+  xAxis: {
+    type: "category",
+    data: rows.map(r => r.date),
+    // One label where the date changes (commits often share a date).
+    axisLabel: {interval: i => i === 0 || rows[i].date !== rows[i - 1].date, hideOverlap: true},
+  },
+  yAxis: {type: "value", name: "LoC", scale: true},
+  dataZoom: [{type: "inside"}, {type: "slider"}], // wheel to zoom, drag to pan, slider below
+  series: [{type: "line", data: rows.map(r => r.loc), symbolSize: 6}],
+});
+addEventListener("resize", () => chart.resize());
+</script>
+EOF
+} >"$html"
+open "$html"
