@@ -4,12 +4,6 @@ local M = {}
 ---@type table<string, RunHandler>
 local handlers = {}
 
---- Register a handler from a `{ ft, handler }` module.
----@param mod RunHandlerModule
-function M.register(mod)
-  handlers[mod.ft] = mod.handler
-end
-
 --- Lookup a registered handler by filetype.
 ---@param ft string
 ---@return RunHandler|nil
@@ -17,6 +11,7 @@ function M.get(ft)
   return handlers[ft]
 end
 
+---@type RunHandlerModule[]
 local modules = {
   require 'user.run-buffer.handlers.make',
   require 'user.run-buffer.handlers.yaml_ghaction',
@@ -34,7 +29,7 @@ local modules = {
 }
 
 for _, mod in ipairs(modules) do
-  M.register(mod)
+  handlers[mod.ft] = mod.handler
 end
 
 handlers['yaml.chart'] = M.get 'helm'

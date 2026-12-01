@@ -45,69 +45,13 @@ return function()
   })
 
   require('nvim-treesitter').setup { install_dir = vim.fn.stdpath 'data' .. '/treesitter' }
-  require('nvim-treesitter').install {
-    'awk',
-    'bash',
-    'comment',
-    'css',
-    'csv',
-    'diff',
-    'dockerfile',
-    'editorconfig',
-    'embedded_template',
-    'git_config',
-    'git_rebase',
-    'gitcommit',
-    'gitignore',
-    'go',
-    'gomod',
-    'gosum',
-    'gotmpl',
-    'gowork',
-    'graphql',
-    'groovy',
-    'hcl',
-    'helm',
-    'hjson',
-    'html',
-    'http',
-    'ini',
-    'java',
-    'javascript',
-    'jinja',
-    'jinja_inline',
-    'jq',
-    'json',
-    'json5',
-    'latex',
-    'lua',
-    'luadoc',
-    'luap',
-    'make',
-    'markdown',
-    'markdown_inline',
-    'passwd',
-    'pem',
-    'printf',
-    'python',
-    'query',
-    'regex',
-    'requirements',
-    'ruby',
-    'rust',
-    'scss',
-    'sql',
-    'ssh_config',
-    'terraform',
-    'toml',
-    'tsx',
-    'typescript',
-    'vim',
-    'vimdoc',
-    'xml',
-    'yaml',
-    'zsh',
-  }
+  local parsers = [[
+    awk bash comment css csv diff dockerfile editorconfig embedded_template git_config git_rebase gitcommit gitignore go gomod gosum gotmpl
+    gowork graphql groovy hcl helm hjson html http ini java javascript jinja jinja_inline jq json json5 latex lua luadoc luap make markdown
+    markdown_inline passwd pem printf python query regex requirements ruby rust scss sql ssh_config terraform toml tsx typescript vim vimdoc xml
+    yaml zsh
+  ]]
+  require('nvim-treesitter').install(vim.split(vim.trim(parsers), '%s+'))
 
   require('treesitter-context').setup {}
   require('ts-comments').setup {}

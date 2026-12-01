@@ -37,16 +37,9 @@ local function scan_project_dirs()
     local expanded = vim.fn.expand(path)
     if expanded:match '/$' then
       expanded = expanded:gsub('/$', '')
-      local handle = vim.uv.fs_scandir(expanded)
-      if handle then
-        while true do
-          local name, typ = vim.uv.fs_scandir_next(handle)
-          if not name then
-            break
-          end
-          if typ == 'directory' then
-            all_dirs[#all_dirs + 1] = expanded .. '/' .. name
-          end
+      for name, typ in vim.fs.dir(expanded) do
+        if typ == 'directory' then
+          all_dirs[#all_dirs + 1] = expanded .. '/' .. name
         end
       end
     else
@@ -80,12 +73,18 @@ function M.pick_project(opts)
   local fzf = require 'fzf-lua'
   local display_to_path = {}
 
+  ---@param selected string[]|nil fzf selection
+  ---@return string|nil dir
+  local function selected_dir(selected)
+    return selected and selected[1] and display_to_path[selected[1]]
+  end
+
   local function extra_actions()
     local wrapped = {}
     for key, action in pairs(opts.actions or {}) do
       wrapped[key] = vim.tbl_extend('force', action, {
         fn = function(selected)
-          local dir = selected and display_to_path[selected[1]]
+          local dir = selected_dir(selected)
           if dir then
             action.fn(dir, active_projects(wezterm.list())[vim.fn.fnamemodify(dir, ':t')])
           end
@@ -130,8 +129,7 @@ function M.pick_project(opts)
     actions = vim.tbl_extend('force', {
       ['default'] = {
         fn = function(selected)
-          local display = selected and selected[1]
-          local dir = display and display_to_path[display]
+          local dir = selected_dir(selected)
           if dir then
             M.open_project(dir)
           end
@@ -140,15 +138,11 @@ function M.pick_project(opts)
       },
       ['ctrl-x'] = {
         fn = function(selected)
-          local display = selected and selected[1]
-          if not display then
+          local dir = selected_dir(selected)
+          if not dir then
             return
           end
-          local dir = display_to_path[display]
-          local project_name = dir and vim.fn.fnamemodify(dir, ':t')
-          if not project_name then
-            return
-          end
+          local project_name = vim.fn.fnamemodify(dir, ':t')
           local pane = active_projects(wezterm.list())[project_name]
           if not pane then
             vim.notify('Project is not open: ' .. project_name, vim.log.levels.WARN)

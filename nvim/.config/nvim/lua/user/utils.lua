@@ -94,35 +94,10 @@ function M.command_for_filetype(ft)
 end
 
 -- Cache emojis table
-local EMOJIS = {
-  '★',
-  '☘️',
-  '⚓️',
-  '✨',
-  '❄️',
-  '🇮🇱',
-  '🌍',
-  '🌒',
-  '🎉',
-  '🎯',
-  '🐙',
-  '👑',
-  '👰',
-  '👻',
-  '👾',
-  '💖',
-  '💯',
-  '🔥',
-  '😈',
-  '🙉',
-  '🚀',
-  '🤖',
-  '🤠',
-  '🤡',
-  '🤩',
-  '🥨',
-  '🥳',
-}
+local EMOJIS = vim.split(
+  '★ ☘️ ⚓️ ✨ ❄️ 🇮🇱 🌍 🌒 🎉 🎯 🐙 👑 👰 👻 👾 💖 💯 🔥 😈 🙉 🚀 🤖 🤠 🤡 🤩 🥨 🥳',
+  ' '
+)
 
 ---Returns a random emoji from the predefined list
 ---@return string emoji The random emoji

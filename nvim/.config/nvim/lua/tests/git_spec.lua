@@ -5,171 +5,57 @@ local git = require 'user.git'
 
 describe('user.git', function()
   describe('git.extract_owner_repo (URL parsing for gh api)', function()
-    it('parses SSH URL with .git extension', function()
-      local result = git.extract_owner_repo 'git@github.com:user/repo.git'
-      eq(result, 'user/repo')
-    end)
-
-    it('parses SSH URL without .git extension', function()
-      local result = git.extract_owner_repo 'git@github.com:user/repo'
-      eq(result, 'user/repo')
-    end)
-
-    it('parses HTTPS URL with .git extension', function()
-      local result = git.extract_owner_repo 'https://github.com/user/repo.git'
-      eq(result, 'user/repo')
-    end)
-
-    it('parses HTTPS URL without .git extension', function()
-      local result = git.extract_owner_repo 'https://github.com/user/repo'
-      eq(result, 'user/repo')
-    end)
-
-    it('parses GitLab SSH URL', function()
-      local result = git.extract_owner_repo 'git@gitlab.com:organization/project.git'
-      eq(result, 'organization/project')
-    end)
-
-    it('parses GitLab HTTPS URL', function()
-      local result = git.extract_owner_repo 'https://gitlab.com/organization/project'
-      eq(result, 'organization/project')
-    end)
-
-    it('handles repos with hyphens', function()
-      local result = git.extract_owner_repo 'git@github.com:my-org/my-repo.git'
-      eq(result, 'my-org/my-repo')
-    end)
-
-    it('handles repos with underscores', function()
-      local result = git.extract_owner_repo 'git@github.com:my_org/my_repo.git'
-      eq(result, 'my_org/my_repo')
-    end)
-
-    it('handles repos with numbers', function()
-      local result = git.extract_owner_repo 'git@github.com:user123/repo456.git'
-      eq(result, 'user123/repo456')
-    end)
-
-    it('handles enterprise GitHub URLs', function()
-      local result = git.extract_owner_repo 'git@github.mycompany.com:team/project.git'
-      eq(result, 'team/project')
-    end)
-
-    it('handles HTTPS with username prefix', function()
-      local result = git.extract_owner_repo 'https://username@github.com/user/repo.git'
-      eq(result, 'user/repo')
-    end)
+    for _, case in ipairs {
+      { 'parses SSH URL with .git extension', 'git@github.com:user/repo.git', 'user/repo' },
+      { 'parses SSH URL without .git extension', 'git@github.com:user/repo', 'user/repo' },
+      { 'parses HTTPS URL with .git extension', 'https://github.com/user/repo.git', 'user/repo' },
+      { 'parses HTTPS URL without .git extension', 'https://github.com/user/repo', 'user/repo' },
+      { 'parses GitLab SSH URL', 'git@gitlab.com:organization/project.git', 'organization/project' },
+      { 'parses GitLab HTTPS URL', 'https://gitlab.com/organization/project', 'organization/project' },
+      { 'handles repos with hyphens', 'git@github.com:my-org/my-repo.git', 'my-org/my-repo' },
+      { 'handles repos with underscores', 'git@github.com:my_org/my_repo.git', 'my_org/my_repo' },
+      { 'handles repos with numbers', 'git@github.com:user123/repo456.git', 'user123/repo456' },
+      { 'handles enterprise GitHub URLs', 'git@github.mycompany.com:team/project.git', 'team/project' },
+      { 'handles HTTPS with username prefix', 'https://username@github.com/user/repo.git', 'user/repo' },
+    } do
+      it(case[1], function()
+        eq(git.extract_owner_repo(case[2]), case[3])
+      end)
+    end
   end)
 
   describe('git.parse_symbolic_ref', function()
-    it('parses main branch from symbolic-ref output', function()
-      local result = git.parse_symbolic_ref('refs/remotes/origin/main\n', 'origin')
-      eq(result, 'main')
-    end)
-
-    it('parses master branch from symbolic-ref output', function()
-      local result = git.parse_symbolic_ref('refs/remotes/origin/master\n', 'origin')
-      eq(result, 'master')
-    end)
-
-    it('parses develop branch from symbolic-ref output', function()
-      local result = git.parse_symbolic_ref('refs/remotes/origin/develop\n', 'origin')
-      eq(result, 'develop')
-    end)
-
-    it('handles branch names with slashes', function()
-      local result = git.parse_symbolic_ref('refs/remotes/origin/feature/branch\n', 'origin')
-      eq(result, 'feature/branch')
-    end)
-
-    it('handles different remote names', function()
-      local result = git.parse_symbolic_ref('refs/remotes/upstream/main\n', 'upstream')
-      eq(result, 'main')
-    end)
-
-    it('trims whitespace from output', function()
-      local result = git.parse_symbolic_ref('  refs/remotes/origin/main  \n', 'origin')
-      eq(result, 'main')
-    end)
-
-    it('returns nil for non-matching output', function()
-      local result = git.parse_symbolic_ref('not a valid ref', 'origin')
-      assert.is_nil(result)
-    end)
-
-    it('returns nil for empty output', function()
-      local result = git.parse_symbolic_ref('', 'origin')
-      assert.is_nil(result)
-    end)
-
-    it('defaults remote to origin', function()
-      local result = git.parse_symbolic_ref 'refs/remotes/origin/main\n'
-      eq(result, 'main')
-    end)
-  end)
-
-  describe('get_default_branch fallback logic', function()
-    it('filters common branches from available branches', function()
-      local branches = { 'main', 'master', 'develop', 'feature/test', 'bugfix/issue' }
-      local common = { 'main', 'master', 'develop' }
-      local choices = vim.tbl_filter(function(b)
-        return vim.tbl_contains(branches, b)
-      end, common)
-      eq(choices, { 'main', 'master', 'develop' })
-    end)
-
-    it('returns all branches when no common branches exist', function()
-      local branches = { 'trunk', 'release', 'staging' }
-      local common = { 'main', 'master', 'develop' }
-      local choices = vim.tbl_filter(function(b)
-        return vim.tbl_contains(branches, b)
-      end, common)
-      if #choices == 0 then
-        choices = branches
-      end
-      eq(choices, { 'trunk', 'release', 'staging' })
-    end)
-
-    it('returns partial common branches when some exist', function()
-      local branches = { 'main', 'staging', 'production' }
-      local common = { 'main', 'master', 'develop' }
-      local choices = vim.tbl_filter(function(b)
-        return vim.tbl_contains(branches, b)
-      end, common)
-      eq(choices, { 'main' })
-    end)
+    -- { name, stdout, remote, expected }
+    for _, case in ipairs {
+      { 'parses main branch from symbolic-ref output', 'refs/remotes/origin/main\n', 'origin', 'main' },
+      { 'parses master branch from symbolic-ref output', 'refs/remotes/origin/master\n', 'origin', 'master' },
+      { 'parses develop branch from symbolic-ref output', 'refs/remotes/origin/develop\n', 'origin', 'develop' },
+      { 'handles branch names with slashes', 'refs/remotes/origin/feature/branch\n', 'origin', 'feature/branch' },
+      { 'handles different remote names', 'refs/remotes/upstream/main\n', 'upstream', 'main' },
+      { 'trims whitespace from output', '  refs/remotes/origin/main  \n', 'origin', 'main' },
+      { 'returns nil for non-matching output', 'not a valid ref', 'origin', nil },
+      { 'returns nil for empty output', '', 'origin', nil },
+      { 'defaults remote to origin', 'refs/remotes/origin/main\n', nil, 'main' },
+    } do
+      it(case[1], function()
+        eq(git.parse_symbolic_ref(case[2], case[3]), case[4])
+      end)
+    end
   end)
 
   describe('git.extract_owner_repo edge cases', function()
-    it('handles Bitbucket SSH URL', function()
-      local result = git.extract_owner_repo 'git@bitbucket.org:workspace/repo.git'
-      eq(result, 'workspace/repo')
-    end)
-
-    it('handles Azure DevOps SSH URL', function()
-      local result = git.extract_owner_repo 'git@ssh.dev.azure.com:v3/org/project/repo'
-      eq(result, 'org/project/_git/repo')
-    end)
-
-    it('handles URL with port number', function()
-      local result = git.extract_owner_repo 'ssh://git@github.com:22/user/repo.git'
-      eq(result, 'user/repo')
-    end)
-
-    it('handles nested groups (GitLab subgroups)', function()
-      local result = git.extract_owner_repo 'git@gitlab.com:group/subgroup/repo.git'
-      eq(result, 'group/subgroup/repo')
-    end)
-
-    it('returns nil for invalid URL', function()
-      local result = git.extract_owner_repo 'not-a-url'
-      assert.is_nil(result)
-    end)
-
-    it('returns nil for empty string', function()
-      local result = git.extract_owner_repo ''
-      assert.is_nil(result)
-    end)
+    for _, case in ipairs {
+      { 'handles Bitbucket SSH URL', 'git@bitbucket.org:workspace/repo.git', 'workspace/repo' },
+      { 'handles Azure DevOps SSH URL', 'git@ssh.dev.azure.com:v3/org/project/repo', 'org/project/_git/repo' },
+      { 'handles URL with port number', 'ssh://git@github.com:22/user/repo.git', 'user/repo' },
+      { 'handles nested groups (GitLab subgroups)', 'git@gitlab.com:group/subgroup/repo.git', 'group/subgroup/repo' },
+      { 'returns nil for invalid URL', 'not-a-url', nil },
+      { 'returns nil for empty string', '', nil },
+    } do
+      it(case[1], function()
+        eq(git.extract_owner_repo(case[2]), case[3])
+      end)
+    end
   end)
 
   describe('git.build_pull_request_url', function()

@@ -5,55 +5,22 @@ local eq = assert.are.same
 
 describe('user.gitbrowse', function()
   describe('get_repo', function()
-    it('handles HTTPS URLs with .git extension', function()
-      local url = gitbrowse.get_repo 'https://github.com/user/repo.git'
-      eq(url, 'https://github.com/user/repo')
-    end)
-
-    it('handles HTTPS URLs without .git extension', function()
-      local url = gitbrowse.get_repo 'https://github.com/user/repo'
-      eq(url, 'https://github.com/user/repo')
-    end)
-
-    it('converts SSH git@ URLs to HTTPS', function()
-      local url = gitbrowse.get_repo 'git@github.com:user/repo.git'
-      eq(url, 'https://github.com/user/repo')
-    end)
-
-    it('converts SSH git@ URLs without .git', function()
-      local url = gitbrowse.get_repo 'git@github.com:user/repo'
-      eq(url, 'https://github.com/user/repo')
-    end)
-
-    it('handles ssh:// protocol', function()
-      local url = gitbrowse.get_repo 'ssh://git@github.com/user/repo'
-      eq(url, 'https://github.com/user/repo')
-    end)
-
-    it('handles ssh:// with port', function()
-      local url = gitbrowse.get_repo 'ssh://git@gitlab.com:2222/user/repo.git'
-      eq(url, 'https://gitlab.com/user/repo')
-    end)
-
-    it('handles Azure DevOps SSH URLs', function()
-      local url = gitbrowse.get_repo 'ssh.dev.azure.com/v3/org/project/repo'
-      eq('https://dev.azure.com/org/project/_git/repo', url)
-    end)
-
-    it('handles HTTPS with username', function()
-      local url = gitbrowse.get_repo 'https://username@github.com/user/repo.git'
-      eq(url, 'https://github.com/user/repo')
-    end)
-
-    it('handles GitLab URLs', function()
-      local url = gitbrowse.get_repo 'git@gitlab.com:user/repo.git'
-      eq(url, 'https://gitlab.com/user/repo')
-    end)
-
-    it('handles Bitbucket URLs', function()
-      local url = gitbrowse.get_repo 'git@bitbucket.org:user/repo.git'
-      eq(url, 'https://bitbucket.org/user/repo')
-    end)
+    for _, case in ipairs {
+      { 'handles HTTPS URLs with .git extension', 'https://github.com/user/repo.git', 'https://github.com/user/repo' },
+      { 'handles HTTPS URLs without .git extension', 'https://github.com/user/repo', 'https://github.com/user/repo' },
+      { 'converts SSH git@ URLs to HTTPS', 'git@github.com:user/repo.git', 'https://github.com/user/repo' },
+      { 'converts SSH git@ URLs without .git', 'git@github.com:user/repo', 'https://github.com/user/repo' },
+      { 'handles ssh:// protocol', 'ssh://git@github.com/user/repo', 'https://github.com/user/repo' },
+      { 'handles ssh:// with port', 'ssh://git@gitlab.com:2222/user/repo.git', 'https://gitlab.com/user/repo' },
+      { 'handles Azure DevOps SSH URLs', 'ssh.dev.azure.com/v3/org/project/repo', 'https://dev.azure.com/org/project/_git/repo' },
+      { 'handles HTTPS with username', 'https://username@github.com/user/repo.git', 'https://github.com/user/repo' },
+      { 'handles GitLab URLs', 'git@gitlab.com:user/repo.git', 'https://gitlab.com/user/repo' },
+      { 'handles Bitbucket URLs', 'git@bitbucket.org:user/repo.git', 'https://bitbucket.org/user/repo' },
+    } do
+      it(case[1], function()
+        eq(gitbrowse.get_repo(case[2]), case[3])
+      end)
+    end
   end)
 
   describe('get_url', function()

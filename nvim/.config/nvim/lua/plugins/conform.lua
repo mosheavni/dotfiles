@@ -20,44 +20,34 @@ return function()
     return require('conform').formatexpr { lsp_format = 'fallback', timeout_ms = 5000 }
   end
 
+  local formatters_by_ft = {
+    Jenkinsfile = { 'npm-groovy-lint' },
+    go = { 'gofmt' },
+    groovy = { 'npm-groovy-lint' },
+    hcl = { 'terragrunt_hclfmt' },
+    lua = { 'stylua' },
+    markdown = { 'prettierd', 'injected', 'markdownlint' },
+    python = function(bufnr)
+      if require('conform').get_formatter_info('ruff_format', bufnr).available then
+        return { 'isort', 'ruff_format' }
+      end
+      return { 'isort', 'black' }
+    end,
+    sh = { 'shfmt' },
+    terraform = { 'terraform_fmt' },
+    toml = { 'tombi' },
+    xml = { 'xmllint' },
+    zsh = { 'shfmt' },
+  }
+  local prettierd_filetypes =
+    'astro css graphql handlebars html htmlangular javascript javascriptreact json jsonc less scss svelte typescript typescriptreact vue yaml'
+  for _, ft in ipairs(vim.split(prettierd_filetypes, ' ')) do
+    formatters_by_ft[ft] = { 'prettierd' }
+  end
+
   require('conform').setup {
     log_level = vim.log.levels.INFO,
-    formatters_by_ft = {
-      Jenkinsfile = { 'npm-groovy-lint' },
-      astro = { 'prettierd' },
-      css = { 'prettierd' },
-      graphql = { 'prettierd' },
-      go = { 'gofmt' },
-      groovy = { 'npm-groovy-lint' },
-      handlebars = { 'prettierd' },
-      hcl = { 'terragrunt_hclfmt' },
-      html = { 'prettierd' },
-      htmlangular = { 'prettierd' },
-      javascript = { 'prettierd' },
-      javascriptreact = { 'prettierd' },
-      json = { 'prettierd' },
-      jsonc = { 'prettierd' },
-      less = { 'prettierd' },
-      lua = { 'stylua' },
-      markdown = { 'prettierd', 'injected', 'markdownlint' },
-      python = function(bufnr)
-        if require('conform').get_formatter_info('ruff_format', bufnr).available then
-          return { 'isort', 'ruff_format' }
-        end
-        return { 'isort', 'black' }
-      end,
-      scss = { 'prettierd' },
-      sh = { 'shfmt' },
-      svelte = { 'prettierd' },
-      terraform = { 'terraform_fmt' },
-      toml = { 'tombi' },
-      typescript = { 'prettierd' },
-      typescriptreact = { 'prettierd' },
-      vue = { 'prettierd' },
-      xml = { 'xmllint' },
-      yaml = { 'prettierd' },
-      zsh = { 'shfmt' },
-    },
+    formatters_by_ft = formatters_by_ft,
     default_format_opts = { lsp_format = 'fallback' },
     format_on_save = function(bufnr)
       vim.b[bufnr].format_changedtick = vim.api.nvim_buf_get_changedtick(bufnr)

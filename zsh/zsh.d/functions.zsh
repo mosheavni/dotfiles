@@ -118,70 +118,6 @@ function cnf() {
   open "https://command-not-found.com/$*"
 }
 
-function docker_build() {
-  docker build . \
-    --platform linux/amd64 $*
-}
-
-function docker_build_push() {
-  docker_build --push $*
-}
-
-function docker_copy_between_regions() {
-  # Function to copy Docker images between AWS ECR regions
-  # Help message
-  function print_help() {
-    echo "Usage: docker_copy_between_regions -n IMAGE_NAME -t IMAGE_TAG -s SRC_REGION -d DEST_REGION [-p REPO_PREFIX]"
-    echo "  -n  IMAGE_NAME   Name of the Docker image"
-    echo "  -t  IMAGE_TAG    Tag of the Docker image"
-    echo "  -s  SRC_REGION   Source AWS region"
-    echo "  -d  DEST_REGION  Destination AWS region"
-    echo "  -p  REPO_PREFIX  ECR repo prefix (default: \$ECR_REPO_PREFIX, empty for none)"
-  }
-
-  local REPO_PREFIX="${ECR_REPO_PREFIX:-}"
-
-  # Parse parameters
-  while getopts "n:t:s:d:p:h" opt; do
-    case ${opt} in
-    n) IMAGE_NAME=$OPTARG ;;
-    t) IMAGE_TAG=$OPTARG ;;
-    s) SRC_REGION=$OPTARG ;;
-    d) DEST_REGION=$OPTARG ;;
-    p) REPO_PREFIX=$OPTARG ;;
-    h)
-      print_help
-      return
-      ;;
-    \?)
-      echo "Invalid option: -$OPTARG" >&2
-      print_help
-      return
-      ;;
-    :)
-      echo "Option -$OPTARG requires an argument." >&2
-      print_help
-      return
-      ;;
-    esac
-  done
-
-  # Validate parameters
-  if [ -z "$IMAGE_NAME" ] || [ -z "$IMAGE_TAG" ] || [ -z "$SRC_REGION" ] || [ -z "$DEST_REGION" ]; then
-    echo "Error: All parameters are required."
-    print_help
-    return
-  fi
-
-  # Get AWS account ID
-  ACC_ID=$(aws_account_id)
-
-  # Copy Docker image between regions
-  echo "FROM $ACC_ID.dkr.ecr.${SRC_REGION}.amazonaws.com/${REPO_PREFIX:+$REPO_PREFIX/}${IMAGE_NAME}:${IMAGE_TAG}" | docker_build_push \
-    -t $ACC_ID.dkr.ecr.${DEST_REGION}.amazonaws.com/${REPO_PREFIX:+$REPO_PREFIX/}${IMAGE_NAME}:${IMAGE_TAG} \
-    -f -
-}
-
 # Open the github page of the repo you're in, in the browser
 function opengit() {
   git remote -v | awk 'NR==1{print $2}' | sed -e "s?:?/?g" -e 's?\.git$??' -e "s?git@?https://?" -e "s?https///?https://?g" | xargs open
@@ -214,20 +150,8 @@ function zip-code() {
   # a comment after a line continuation ends the command, so the marker needs its own line
   local key_header='ocp-apim-subscription-key: 5ccb5b137e7444d885be752eda7f767a' #gitleaks:allow
   curl -s 'https://apimftprd.israelpost.co.il/mypost-zip/SearchZip' \
-    -H 'accept: application/json, text/plain, */*' \
-    -H 'accept-language: en-US,en;q=0.9,ru;q=0.8' \
-    -H 'authorization: Bearer null' \
     -H 'content-type: application/json' \
     -H "$key_header" \
-    -H 'origin: https://doar.israelpost.co.il' \
-    -H 'priority: u=1, i' \
-    -H 'sec-ch-ua: "Chromium";v="142", "Google Chrome";v="142", "Not_A Brand";v="99"' \
-    -H 'sec-ch-ua-mobile: ?0' \
-    -H 'sec-ch-ua-platform: "macOS"' \
-    -H 'sec-fetch-dest: empty' \
-    -H 'sec-fetch-mode: cors' \
-    -H 'sec-fetch-site: same-site' \
-    -H 'user-agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36' \
     --data-raw '{"CityID":"1212","StreetID":"104347","House":"2","Entry":"א","ByMaanimID":true}' | jq
 }
 

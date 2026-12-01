@@ -67,10 +67,7 @@ end
 M.handler = {
   resolve = function(ctx)
     local cmd = M.pick_make_cmd(ctx.file_name)
-    if not cmd then
-      return { spawn = false }
-    end
-    return { cmd = cmd, spawn = true }
+    return { cmd = cmd, spawn = cmd ~= nil }
   end,
 }
 

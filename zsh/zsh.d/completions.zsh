@@ -16,7 +16,7 @@ GENCOMPL_FPATH="${HOME}/.zsh/complete"
 
 # Let belak/zsh-utils (compstyle_prez_setup) handle most zstyles
 # Only keep plugin-specific configuration here
-zstyle :plugin:zsh-completion-generator programs ggrep docker_copy_between_regions
+zstyle :plugin:zsh-completion-generator programs ggrep
 
 # Group related paths together
 fpath+=(

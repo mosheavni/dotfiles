@@ -205,20 +205,6 @@ function grafana_web() {
   open "https://${ingress_host}"
 }
 
-function cerebro_web() {
-  cerebro_ingress=$(kubectl get ingress -l app=cerebro -A -ojson | jq -r '.items[].spec.rules[0].host')
-  open https://${cerebro_ingress}
-}
-
-function kibana_web() {
-  kibana_ingress=$(kubectl get ingress -n elastic --no-headers -o custom-columns=":metadata.name" | grep kb-ingress)
-  ingress_host=$(kubectl get ingress -n elastic "${kibana_ingress}" -ojson | jq -r '.spec.rules[].host')
-  creds=$(kubectl get secret -n elastic logs-es-elastic-user -ojson | jq '.data | with_entries(.value |= @base64d)')
-  echo "${creds}"
-  jq -r '.elastic' <<<"${creds}" | pbcopy
-  open "https://${ingress_host}"
-}
-
 function argocd_web() {
   argocd_svc=$(kubectl get svc -n argocd -l app.kubernetes.io/name=argocd-server --no-headers -o custom-columns=":metadata.name" | head -n1)
   if [[ -z "$argocd_svc" ]]; then
