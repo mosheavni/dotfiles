@@ -25,37 +25,27 @@ local function on_attach(bufnr)
     vim.notify('Sort Method: ' .. SORT_METHODS[sort_current])
   end
 
-  -- mark operation
-  local mark_move_j = function()
-    api.marks.toggle()
-    vim.cmd 'norm j'
-  end
-  local mark_move_k = function()
-    api.marks.toggle()
-    vim.cmd 'norm k'
+  -- toggle the bookmark, then move with `key`
+  local function mark_move(key)
+    return function()
+      api.marks.toggle()
+      vim.cmd('norm ' .. key)
+    end
   end
 
-  local mark_copy = function()
-    local marks = api.marks.list()
-    if #marks == 0 then
-      table.insert(marks, api.tree.get_node_under_cursor())
+  -- run `fn` on every bookmarked node, or on the node under the cursor when nothing is bookmarked
+  local function on_marks(fn)
+    return function()
+      local marks = api.marks.list()
+      if #marks == 0 then
+        table.insert(marks, api.tree.get_node_under_cursor())
+      end
+      for _, node in pairs(marks) do
+        fn(node)
+      end
+      api.marks.clear()
+      api.tree.reload()
     end
-    for _, node in pairs(marks) do
-      api.fs.copy.node(node)
-    end
-    api.marks.clear()
-    api.tree.reload()
-  end
-  local mark_cut = function()
-    local marks = api.marks.list()
-    if #marks == 0 then
-      table.insert(marks, api.tree.get_node_under_cursor())
-    end
-    for _, node in pairs(marks) do
-      api.fs.cut(node)
-    end
-    api.marks.clear()
-    api.tree.reload()
   end
 
   -- lefty/righty
@@ -93,12 +83,9 @@ local function on_attach(bufnr)
   vim.keymap.set('n', 'i', api.node.open.horizontal, opts 'Open: Horizontal Split')
   vim.keymap.set('n', 'cd', api.tree.change_root_to_node, opts 'CD')
   vim.keymap.set('n', 'T', cycle_sort, opts 'Cycle Sort')
-  vim.keymap.del('n', 's', { buffer = bufnr })
-  vim.keymap.del('n', '<C-e>', { buffer = bufnr })
-  vim.keymap.del('n', 'bd', { buffer = bufnr })
-  vim.keymap.del('n', 'm', { buffer = bufnr })
-  vim.keymap.del('n', 'bmv', { buffer = bufnr })
-  vim.keymap.del('n', '<Tab>', { buffer = bufnr })
+  for _, lhs in ipairs { 's', '<C-e>', 'bd', 'm', 'bmv', '<Tab>' } do
+    vim.keymap.del('n', lhs, { buffer = bufnr })
+  end
 
   vim.keymap.set('n', 'h', lefty, opts 'Left')
   vim.keymap.set('n', '<Left>', lefty, opts 'Left')
@@ -107,11 +94,11 @@ local function on_attach(bufnr)
 
   -- multi files operations
   vim.keymap.set('n', 'p', api.fs.paste, opts 'Paste')
-  vim.keymap.set('n', 'J', mark_move_j, opts 'Toggle Bookmark Down')
-  vim.keymap.set('n', 'K', mark_move_k, opts 'Toggle Bookmark Up')
+  vim.keymap.set('n', 'J', mark_move 'j', opts 'Toggle Bookmark Down')
+  vim.keymap.set('n', 'K', mark_move 'k', opts 'Toggle Bookmark Up')
 
-  vim.keymap.set('n', 'dd', mark_cut, opts 'Cut Bookmarked File(s)')
-  vim.keymap.set('n', 'yy', mark_copy, opts 'Copy Bookmarked File(s)')
+  vim.keymap.set('n', 'dd', on_marks(api.fs.cut), opts 'Cut Bookmarked File(s)')
+  vim.keymap.set('n', 'yy', on_marks(api.fs.copy.node), opts 'Copy Bookmarked File(s)')
 
   vim.keymap.set('n', 'mv', api.marks.bulk.move, opts 'Move Bookmarked')
 
@@ -169,16 +156,8 @@ return function()
   end
 
   nvim_tree.setup {
-    live_filter = {
-      prefix = '[FILTER]: ',
-      always_show_folders = false,
-    },
-    ui = {
-      confirm = {
-        remove = true,
-        trash = false,
-      },
-    },
+    live_filter = { always_show_folders = false },
+    ui = { confirm = { trash = false } },
     on_attach = on_attach,
     sort = { sorter = sort_by },
     actions = {
@@ -186,30 +165,13 @@ return function()
         resize_window = false,
       },
     },
-    disable_netrw = false,
-    git = {
-      enable = false,
-      ignore = true,
-    },
+    git = { enable = false },
     hijack_cursor = true,
     select_prompts = true,
-    hijack_netrw = true,
-    hijack_unnamed_buffer_when_opening = false,
-    open_on_tab = false,
-    reload_on_bufenter = false,
     sync_root_with_cwd = true,
-    update_focused_file = {
-      enable = true,
-      update_cwd = false,
-    },
-    view = {
-      side = 'left',
-      width = '20%',
-    },
-    filters = {
-      dotfiles = false,
-      custom = { '\\^.git' },
-    },
+    update_focused_file = { enable = true },
+    view = { width = '20%' },
+    filters = { custom = { '\\^.git' } },
   }
 
   api.events.subscribe(api.events.Event.FileCreated, function(file)
