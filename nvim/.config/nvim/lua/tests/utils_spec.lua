@@ -150,70 +150,32 @@ describe('user.utils', function()
       vim.lsp.get_clients = orig_get_clients
     end)
 
-    ---@param supports_result boolean
-    ---@param calls table Filled with `argc`/`method` from the last `supports_method` call.
-    local function make_spy_client(supports_result, calls)
-      return {
-        name = 'spy',
-        supports_method = function(_, method, ...)
-          calls.method = method
-          calls.argc = select('#', ...)
-          return supports_result
-        end,
-      }
-    end
-
-    it('with nil bufnr: calls get_clients() unfiltered and supports_method with no bufnr arg', function()
-      local filter_arg = 'unset'
-      local calls = {}
-      local client = make_spy_client(true, calls)
-      vim.lsp.get_clients = function(filter)
-        filter_arg = filter
-        return { client }
-      end
-
-      local received = {}
-      utils.for_each_client(nil, 'textDocument/formatting', function(c)
-        table.insert(received, c)
-      end)
-
-      eq(filter_arg, nil)
-      eq(calls.argc, 0)
-      eq(#received, 1)
-    end)
-
-    it('with a bufnr: filters get_clients by bufnr and passes bufnr to supports_method', function()
+    it('asks get_clients for the clients of the buffer that support the method', function()
       local filter_arg
-      local calls = {}
-      local client = make_spy_client(true, calls)
       vim.lsp.get_clients = function(filter)
         filter_arg = filter
-        return { client }
+        return { { name = 'a' }, { name = 'b' } }
       end
 
       local received = {}
       utils.for_each_client(7, 'textDocument/formatting', function(c)
-        table.insert(received, c)
+        table.insert(received, c.name)
       end)
 
-      eq(filter_arg, { bufnr = 7 })
-      eq(calls.argc, 1)
-      eq(#received, 1)
+      eq(filter_arg, { bufnr = 7, method = 'textDocument/formatting' })
+      eq(received, { 'a', 'b' })
     end)
 
-    it('excludes a client whose supports_method returns false, even with a bufnr set', function()
-      local calls = {}
-      local client = make_spy_client(false, calls)
-      vim.lsp.get_clients = function()
-        return { client }
+    it('with nil bufnr: filters by method only', function()
+      local filter_arg
+      vim.lsp.get_clients = function(filter)
+        filter_arg = filter
+        return {}
       end
 
-      local received = {}
-      utils.for_each_client(7, 'textDocument/formatting', function(c)
-        table.insert(received, c)
-      end)
+      utils.for_each_client(nil, 'workspace/didRenameFiles', function() end)
 
-      eq(#received, 0)
+      eq(filter_arg, { method = 'workspace/didRenameFiles' })
     end)
   end)
 

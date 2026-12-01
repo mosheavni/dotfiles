@@ -2,7 +2,7 @@
 -- directory yet. Dedup per directory so multiple .tf files don't re-prompt.
 -- Use the real buffer name (not `%:p:h`, which falls back to cwd for nameless
 -- buffers like fzf previews) and only act on on-disk file buffers.
-require('user.terraform-docs').setup {}
+require('user.terraform-docs').setup()
 vim.bo.commentstring = '# %s'
 
 local bufname = vim.api.nvim_buf_get_name(0)

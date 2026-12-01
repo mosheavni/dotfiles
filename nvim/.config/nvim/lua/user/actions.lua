@@ -87,22 +87,19 @@ end)
     vim.cmd 'luafile %'
   end,
   ['[File] Save current buffer as temp'] = function()
-    local ft = vim.api.nvim_get_option_value('filetype', { buf = 0 })
-    if ft == '' then
-      vim.ui.select(vim.fn.getcompletion('', 'filetype'), { prompt = 'Filetype❯ ' }, function(selected)
-        if not selected then
-          vim.notify('Canceled.', vim.log.levels.INFO, { title = 'Save as temp' })
-          return
-        end
-        vim.cmd('set filetype=' .. selected)
-        -- save with the filetype extension
-        vim.cmd('write ' .. vim.fn.tempname() .. '.' .. selected)
-        vim.cmd 'edit'
-      end)
-    else
-      vim.cmd('write ' .. vim.fn.tempname() .. '.' .. ft)
-      vim.cmd 'edit'
+    -- tmp_write names the file after the filetype's extension and reloads it
+    local function save(ft)
+      _G.tmp_write { new = false, should_delete = false, ft = ft }
     end
+    if vim.bo.filetype ~= '' then
+      return save(vim.bo.filetype)
+    end
+    vim.ui.select(vim.fn.getcompletion('', 'filetype'), { prompt = 'Filetype❯ ' }, function(selected)
+      if not selected then
+        return vim.notify('Canceled.', vim.log.levels.INFO, { title = 'Save as temp' })
+      end
+      save(selected)
+    end)
   end,
   ['[Misc] Fix corrupted ShaDa file'] = function()
     local title = 'ShaDa'
@@ -130,20 +127,11 @@ end)
     local ok = pcall(vim.cmd, 'silent! rshada! ' .. vim.fn.fnameescape(backup))
     vim.cmd 'wshada'
 
-    local msg
-    if ok then
-      msg = ('Repaired ShaDa (salvaged what could be read). Backup: %s'):format(backup)
-      if removed_tmp > 0 then
-        msg = msg .. ('. Removed %d stale temp file(s).'):format(removed_tmp)
-      end
-      vim.notify(msg, vim.log.levels.INFO, { title = title })
-    else
-      msg = ('ShaDa reset (history lost). Corrupt backup: %s'):format(backup)
-      if removed_tmp > 0 then
-        msg = msg .. ('. Removed %d stale temp file(s).'):format(removed_tmp)
-      end
-      vim.notify(msg, vim.log.levels.WARN, { title = title })
+    local msg = (ok and 'Repaired ShaDa (salvaged what could be read). Backup: %s' or 'ShaDa reset (history lost). Corrupt backup: %s'):format(backup)
+    if removed_tmp > 0 then
+      msg = msg .. ('. Removed %d stale temp file(s).'):format(removed_tmp)
     end
+    vim.notify(msg, ok and vim.log.levels.INFO or vim.log.levels.WARN, { title = title })
   end,
   ['[JSON] Sort keys under a path with jq'] = function()
     local title = 'Sort JSON'

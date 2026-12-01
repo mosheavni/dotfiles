@@ -13,35 +13,24 @@ local get_user_env_vars = function()
   return env_vars
 end
 
+---@param value string|nil
+---@return string|nil value nil when unset or empty
+local function non_empty(value)
+  return value ~= '' and value or nil
+end
+
 local get_profile_and_region = function()
-  local env_vars = get_user_env_vars() or {}
-  local aws_profile = env_vars.AWS_PROFILE
-  if not aws_profile or aws_profile == '' then
-    aws_profile = vim.env.AWS_PROFILE
-  end
-  if not aws_profile or aws_profile == '' then
-    aws_profile = 'default'
-  end
-
-  local region = env_vars.AWS_REGION
-  if not region or region == '' then
-    region = vim.env.AWS_REGION
-  end
-  if not region or region == '' then
-    region = vim.trim(vim.system({ 'aws', 'configure', 'get', 'region', '--profile', aws_profile }, { text = true }):wait().stdout)
-  end
-
+  local env_vars = get_user_env_vars()
+  local aws_profile = non_empty(env_vars.AWS_PROFILE) or non_empty(vim.env.AWS_PROFILE) or 'default'
+  local region = non_empty(env_vars.AWS_REGION)
+    or non_empty(vim.env.AWS_REGION)
+    or vim.trim(vim.system({ 'aws', 'configure', 'get', 'region', '--profile', aws_profile }, { text = true }):wait().stdout)
   return aws_profile, region
 end
 
 local prompt_sso = vim.schedule_wrap(function(cb)
-  local env_vars = get_user_env_vars() or {}
-  local sso_url = vim.env.SSO_APP
-  if (not sso_url or sso_url == '') and env_vars.SSO_APP then
-    sso_url = env_vars.SSO_APP
-  end
-
-  if not sso_url or sso_url == '' then
+  local sso_url = non_empty(vim.env.SSO_APP) or non_empty(get_user_env_vars().SSO_APP)
+  if not sso_url then
     vim.notify('No SSO_APP URL env var is configured for the current cluster', vim.log.levels.ERROR)
     return
   end
@@ -56,12 +45,30 @@ local prompt_sso = vim.schedule_wrap(function(cb)
         return
       end
       vim.ui.open(sso_url)
-      vim.defer_fn(function()
-        cb()
-      end, 3000)
+      vim.defer_fn(cb, 3000)
     end)
   end)
 end)
+
+--- Fetch one resource and decode it.
+---@param resource string kubectl.nvim resource module that holds its gvk (`fallback` for CRDs)
+---@param name string
+---@param ns string
+---@return table
+local function get_resource(resource, name, ns)
+  local gvk = require('kubectl.resources.' .. resource).definition.gvk
+  return vim.json.decode(require('kubectl.client').get_single(vim.json.encode { gvk = gvk, namespace = ns, name = name, output = 'Json' }))
+end
+
+--- Open a resource view narrowed to `filter_key`; extra arguments go to the view.
+---@param resource string kubectl.nvim resource module to open
+---@param filter_key string
+local function view_filtered(resource, filter_key, ...)
+  local state = require 'kubectl.state'
+  state.filter_key = filter_key
+  state.filter = ''
+  require('kubectl.resources.' .. resource).View(...)
+end
 
 -- open ALB on AWS console
 M.ingresses = {
@@ -131,16 +138,10 @@ M.serviceaccounts = {
     if not (name and ns) then
       return
     end
-    local gvk = require('kubectl.resources.serviceaccounts').definition.gvk
-    local client = require 'kubectl.client'
-    local sa = client.get_single(vim.json.encode { gvk = gvk, namespace = ns, name = name, output = 'Json' })
-
-    local sa_decoded = vim.json.decode(sa)
-    local secret_name = sa_decoded.secrets and sa_decoded.secrets[1] and sa_decoded.secrets[1].name
+    local sa = get_resource('serviceaccounts', name, ns)
+    local secret_name = sa.secrets and sa.secrets[1] and sa.secrets[1].name
     if secret_name then
-      require('kubectl.state').filter_key = 'metadata.name=' .. secret_name .. ',metadata.namespace=' .. ns
-      require('kubectl.state').filter = ''
-      require('kubectl.resources.secrets').View()
+      view_filtered('secrets', 'metadata.name=' .. secret_name .. ',metadata.namespace=' .. ns)
     end
   end,
 }
@@ -151,9 +152,7 @@ M.storageclasses = {
     if not name then
       return
     end
-    require('kubectl.state').filter_key = 'spec.storageClassName=' .. name
-    require('kubectl.state').filter = ''
-    require('kubectl.resources.persistentvolumes').View()
+    view_filtered('persistentvolumes', 'spec.storageClassName=' .. name)
   end,
 }
 
@@ -179,9 +178,7 @@ M['clustersecretstores.external-secrets.io'] = {
     if not name then
       return
     end
-    require('kubectl.state').filter_key = 'spec.secretStoreRef.name=' .. name .. ',spec.secretStoreRef.kind=ClusterSecretStore'
-    require('kubectl.state').filter = ''
-    require('kubectl.resources.fallback').View(nil, 'externalsecrets.external-secrets.io')
+    view_filtered('fallback', 'spec.secretStoreRef.name=' .. name .. ',spec.secretStoreRef.kind=ClusterSecretStore', nil, 'externalsecrets.external-secrets.io')
   end,
 }
 
@@ -191,15 +188,10 @@ M['externalsecrets.external-secrets.io'] = {
     if not (name and ns) then
       return
     end
-    local gvk = require('kubectl.resources.fallback').definition.gvk
-    local client = require 'kubectl.client'
-    local es = client.get_single(vim.json.encode { gvk = gvk, namespace = ns, name = name, output = 'Json' })
-    local es_decoded = vim.json.decode(es)
-    local secret_name = es_decoded.status and es_decoded.status.binding and es_decoded.status.binding.name
+    local es = get_resource('fallback', name, ns)
+    local secret_name = es.status and es.status.binding and es.status.binding.name
     if secret_name then
-      require('kubectl.state').filter_key = 'metadata.name=' .. secret_name .. ',metadata.namespace=' .. ns
-      require('kubectl.state').filter = ''
-      require('kubectl.resources.secrets').View()
+      view_filtered('secrets', 'metadata.name=' .. secret_name .. ',metadata.namespace=' .. ns)
     end
   end,
 }
@@ -210,9 +202,8 @@ M['certificates.cert-manager.io'] = {
     if not (name and ns) then
       return
     end
-    require('kubectl.state').filter_key = 'metadata.ownerReferences.name=' .. name .. ',metadata.ownerReferences.kind=Certificate,metadata.namespace=' .. ns
-    require('kubectl.state').filter = ''
-    require('kubectl.resources.fallback').View(nil, 'certificaterequests.cert-manager.io')
+    local filter_key = 'metadata.ownerReferences.name=' .. name .. ',metadata.ownerReferences.kind=Certificate,metadata.namespace=' .. ns
+    view_filtered('fallback', filter_key, nil, 'certificaterequests.cert-manager.io')
   end,
 }
 
@@ -221,11 +212,7 @@ M['scaledobjects.keda.sh'] = {
     if not (name and ns) then
       return
     end
-    local gvk = require('kubectl.resources.fallback').definition.gvk
-    local client = require 'kubectl.client'
-    local so = client.get_single(vim.json.encode { gvk = gvk, namespace = ns, name = name, output = 'Json' })
-    local so_decoded = vim.json.decode(so)
-    local metric_names = so_decoded.status.externalMetricNames or {}
+    local metric_names = get_resource('fallback', name, ns).status.externalMetricNames or {}
     for _, metric_name in ipairs(metric_names) do
       vim.system({
         'kubectl',
@@ -265,11 +252,7 @@ M['targetgroupbindings.elbv2.k8s.aws'] = {
     if not (name and ns) then
       return
     end
-    local gvk = require('kubectl.resources.fallback').definition.gvk
-    local client = require 'kubectl.client'
-    local tgb = client.get_single(vim.json.encode { gvk = gvk, namespace = ns, name = name, output = 'Json' })
-    local tgb_decoded = vim.json.decode(tgb)
-    local target_group_arn = tgb_decoded.spec.targetGroupARN
+    local target_group_arn = get_resource('fallback', name, ns).spec.targetGroupARN
     if not target_group_arn then
       vim.notify('TargetGroupARN not found for TargetGroupBinding: ' .. name, vim.log.levels.ERROR)
       return
@@ -287,11 +270,8 @@ M['prometheuses.monitoring.coreos.com'] = {
     if not (name and ns) then
       return
     end
-    local gvk = require('kubectl.resources.fallback').definition.gvk
-    local client = require 'kubectl.client'
-    local prometheus = client.get_single(vim.json.encode { gvk = gvk, namespace = ns, name = name, output = 'Json' })
-    local prometheus_decoded = vim.json.decode(prometheus)
-    local pod_selector = prometheus_decoded.status and prometheus_decoded.status.selector
+    local prometheus = get_resource('fallback', name, ns)
+    local pod_selector = prometheus.status and prometheus.status.selector
     if not pod_selector then
       vim.notify('Prometheus has no status.selector', vim.log.levels.WARN)
       return
@@ -300,9 +280,7 @@ M['prometheuses.monitoring.coreos.com'] = {
     for _, lbl in ipairs(vim.split(pod_selector, ',')) do
       table.insert(res, 'metadata.labels.' .. lbl)
     end
-    require('kubectl.state').filter_key = table.concat(res, ',')
-    require('kubectl.state').filter = ''
-    require('kubectl.resources.pods').View()
+    view_filtered('pods', table.concat(res, ','))
   end,
 }
 

@@ -14,7 +14,6 @@ local first_load = vim.api.nvim_create_augroup('FirstLoad', { clear = true })
 autocmd('UIEnter', {
   desc = 'Print the output of flag --startuptime startuptime.txt',
   group = first_load,
-  pattern = '*',
   once = true,
   callback = function()
     vim.defer_fn(function()
@@ -126,10 +125,7 @@ autocmd({ 'QuickFixCmdPost' }, {
 local term_au = vim.api.nvim_create_augroup('MosheTerm', { clear = true })
 autocmd({ 'TermOpen' }, {
   group = term_au,
-  pattern = '*',
-  callback = function()
-    vim.cmd.startinsert()
-  end,
+  command = 'startinsert',
 })
 
 -- custom settings
@@ -137,7 +133,6 @@ local custom_settings_group = vim.api.nvim_create_augroup('CustomSettingsGroup',
 autocmd('BufWritePost', {
   group = custom_settings_group,
   desc = 'make sh file executable if a shebang is deteced',
-  pattern = '*',
   callback = function(args)
     local shebang = vim.api.nvim_buf_get_lines(args.buf, 0, 1, true)[1]
     if not shebang or not shebang:match '^#!.+' then
@@ -158,7 +153,6 @@ autocmd('BufWritePost', {
       vim.notify 'File made executable'
     end
   end,
-  once = false,
 })
 
 -- CursorLine only in current window

@@ -41,13 +41,13 @@ local function rewrite_line(title, uri, line, new_text)
 end
 
 -- Action builder: insert comment above current line (for "next line" ignore directives)
----@param opts table { title_fmt, check_existing, format_new, format_merge }
+---@param opts table { title_fmt, format_new, check_existing?, format_merge? } without check_existing nothing is merged
 ---@return table action_builder
 local function next_line_action(opts)
   return {
     build = function(context, uri, line_number, _, indent, rule, cs)
       local prev_line = line_number > 0 and context.content[line_number] or ''
-      local existing = opts.check_existing(prev_line)
+      local existing = opts.check_existing and opts.check_existing(prev_line)
 
       local edit
       if existing then
@@ -66,12 +66,12 @@ local function next_line_action(opts)
 end
 
 -- Action builder: append comment to current line (for "current line" ignore directives)
----@param opts table { title_fmt, check_existing, format_new, format_merge }
+---@param opts table { title_fmt, format_new, check_existing?, format_merge? } without check_existing nothing is merged
 ---@return table action_builder
 local function current_line_action(opts)
   return {
     build = function(_, uri, line_number, current_line, _, rule, cs)
-      local existing = opts.check_existing(current_line)
+      local existing = opts.check_existing and opts.check_existing(current_line)
       local new_text = existing and opts.format_merge(current_line, rule, cs) or opts.format_new(current_line, rule, cs)
 
       return {
@@ -365,6 +365,13 @@ local hadolint_ignore = create_lint_ignore_generator {
   },
 }
 
+local function luacheck_has_ignore(line)
+  return line:match '-- luacheck: ignore'
+end
+local function luacheck_merge_ignore(line, rule)
+  return line:gsub('(-- luacheck: ignore.*)$', '%1 ' .. rule) .. '\n'
+end
+
 -- Lua: Luacheck ignore diagnostics (for warning codes)
 local luacheck_ignore = create_lint_ignore_generator {
   filetypes = { 'lua' },
@@ -372,39 +379,27 @@ local luacheck_ignore = create_lint_ignore_generator {
   actions = {
     current_line_action {
       title_fmt = 'luacheck: ignore current line %s',
-      check_existing = function(line)
-        return line:match '-- luacheck: ignore'
-      end,
+      check_existing = luacheck_has_ignore,
       format_new = function(line, rule)
         return line .. ' -- luacheck: ignore ' .. rule .. '\n'
       end,
-      format_merge = function(line, rule)
-        return line:gsub('(-- luacheck: ignore.*)$', '%1 ' .. rule) .. '\n'
-      end,
+      format_merge = luacheck_merge_ignore,
     },
     next_line_action {
       title_fmt = 'luacheck: ignore next line %s',
-      check_existing = function(line)
-        return line:match '-- luacheck: ignore'
-      end,
+      check_existing = luacheck_has_ignore,
       format_new = function(rule, indent)
         return indent .. '-- luacheck: ignore ' .. rule .. '\n'
       end,
-      format_merge = function(line, rule)
-        return line:gsub('(-- luacheck: ignore.*)$', '%1 ' .. rule) .. '\n'
-      end,
+      format_merge = luacheck_merge_ignore,
     },
     file_action {
       title_fmt = 'luacheck: ignore file %s',
-      check_existing = function(line)
-        return line:match '-- luacheck: ignore'
-      end,
+      check_existing = luacheck_has_ignore,
       format_new = function(rule)
         return '-- luacheck: ignore ' .. rule .. '\n'
       end,
-      format_merge = function(line, rule)
-        return line:gsub('(-- luacheck: ignore.*)$', '%1 ' .. rule) .. '\n'
-      end,
+      format_merge = luacheck_merge_ignore,
     },
   },
 }
@@ -455,23 +450,16 @@ local markdownlint_ignore = create_lint_ignore_generator {
   actions = {
     current_line_action {
       title_fmt = 'markdownlint: disable current line %s',
-      check_existing = function()
-        return nil
-      end, -- markdownlint doesn't merge inline
+      -- markdownlint doesn't merge inline
       format_new = function(line, rule)
         return line .. ' <!-- markdownlint-disable-line ' .. rule .. ' -->\n'
       end,
-      format_merge = function() end,
     },
     next_line_action {
       title_fmt = 'markdownlint: disable next line %s',
-      check_existing = function()
-        return nil
-      end,
       format_new = function(rule, indent)
         return indent .. '<!-- markdownlint-disable-next-line ' .. rule .. ' -->\n'
       end,
-      format_merge = function() end,
     },
     file_action {
       title_fmt = 'markdownlint: disable file %s',

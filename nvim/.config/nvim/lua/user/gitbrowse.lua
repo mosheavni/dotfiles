@@ -1,10 +1,5 @@
 ---@class user.gitbrowse
----@overload fun(opts?: user.gitbrowse.Config)
-local M = setmetatable({}, {
-  __call = function(t, ...)
-    return t.open(...)
-  end,
-})
+local M = {}
 
 local uv = vim.uv
 
@@ -156,9 +151,8 @@ function M.open(opts)
   end
 end
 
----@param opts? user.gitbrowse.Config
+---@param opts user.gitbrowse.Config already merged with the defaults by M.open
 function M._open(opts)
-  opts = vim.tbl_deep_extend('force', defaults, opts or {})
   local file = vim.api.nvim_buf_get_name(0) ---@type string?
   file = file and (uv.fs_stat(file) or {}).type == 'file' and vim.fs.normalize(file) or nil
   local cwd = file and vim.fn.fnamemodify(file, ':h') or vim.fn.getcwd()

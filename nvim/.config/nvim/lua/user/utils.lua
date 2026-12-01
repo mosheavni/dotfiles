@@ -89,18 +89,8 @@ M.filetype_to_command = {
 ---@param ft string
 ---@return string
 function M.command_for_filetype(ft)
-  local cmd = M.filetype_to_command[ft]
-  if cmd then
-    return cmd
-  end
-  local base = ft:match '^([^%.]+)'
-  if base and base ~= ft then
-    cmd = M.filetype_to_command[base]
-    if cmd then
-      return cmd
-    end
-  end
-  return 'bash'
+  -- compound filetypes (yaml.docker-compose) fall back to their first segment
+  return M.filetype_to_command[ft] or M.filetype_to_command[ft:match '^[^.]+'] or 'bash'
 end
 
 -- Cache emojis table
@@ -189,23 +179,8 @@ end
 ---@param method string LSP method name checked via `client:supports_method`.
 ---@param fn fun(client: vim.lsp.Client)
 function M.for_each_client(bufnr, method, fn)
-  local clients
-  if bufnr then
-    clients = vim.lsp.get_clients { bufnr = bufnr }
-  else
-    clients = vim.lsp.get_clients()
-  end
-  for _, client in ipairs(clients) do
-    local supports
-    if bufnr then
-      ---@diagnostic disable-next-line: param-type-mismatch
-      supports = client:supports_method(method, bufnr)
-    else
-      supports = client:supports_method(method)
-    end
-    if supports then
-      fn(client)
-    end
+  for _, client in ipairs(vim.lsp.get_clients { bufnr = bufnr, method = method }) do
+    fn(client)
   end
 end
 

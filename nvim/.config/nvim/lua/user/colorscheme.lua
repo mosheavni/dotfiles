@@ -58,15 +58,6 @@ function M.setup()
       -- Parent groups cascade to their links (e.g. Constant -> Number/Boolean/@constant).
       local groups = {
         Keyword = { fg = magenta },
-        ['@keyword.return'] = { fg = magenta },
-        ['@keyword.repeat'] = { fg = magenta },
-        ['@keyword.import'] = { fg = magenta },
-        ['@keyword.exception'] = { fg = magenta },
-        ['@keyword.conditional'] = { fg = magenta },
-        ['@keyword.conditional.ternary'] = { fg = magenta },
-        ['@keyword.storage'] = { fg = magenta },
-        ['@keyword.directive'] = { fg = magenta },
-        ['@keyword.directive.define'] = { fg = magenta },
         ['@keyword.operator'] = { fg = grey },
         ['@keyword.debug'] = { fg = red },
         Statement = { fg = magenta }, -- cascades to Conditional/Repeat/Exception/Keyword

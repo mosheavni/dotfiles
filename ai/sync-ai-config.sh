@@ -21,11 +21,6 @@ readonly COPILOT_MCP_TARGET="${HOME}/.copilot/mcp-config.json"
 readonly KARPATHY_BASE="https://raw.githubusercontent.com/multica-ai/andrej-karpathy-skills/main"
 readonly LAST_SYNC_FILE="${HOME}/last-ai-sync.txt"
 
-# Helper exit codes: 0 = updated, 1 = error, 2 = already in sync
-readonly SYNC_UPDATED=0
-readonly SYNC_ERROR=1
-readonly SYNC_UNCHANGED=2
-
 require_commands() {
   local cmd missing=0
   for cmd in "$@"; do
@@ -87,9 +82,9 @@ sync_mcp_servers_into() {
   local target_format="${4:-native}"
   local source_mcp current_mcp
 
-  ensure_mcp_target_file "$target_file" "$create_if_missing" || return "$SYNC_ERROR"
+  ensure_mcp_target_file "$target_file" "$create_if_missing" || return 1
 
-  source_mcp="$(read_mcphub_servers)" || return "$SYNC_ERROR"
+  source_mcp="$(read_mcphub_servers)" || return 1
 
   if [ "$target_format" = "copilot" ]; then
     source_mcp="$(echo "$source_mcp" | jq 'map_values(
@@ -118,29 +113,19 @@ sync_mcp_servers_into() {
   current_mcp="$(jq '.mcpServers' "$target_file")"
 
   if [ "$source_mcp" = "$current_mcp" ]; then
-    return "$SYNC_UNCHANGED"
+    return 0
   fi
 
   write_file_atomically "$target_file" "$(jq --argjson mcp "$source_mcp" '.mcpServers = $mcp' "$target_file")"
   echo "✓ Synced MCP servers from servers.json to ${display_name}"
-  return "$SYNC_UPDATED"
 }
 
+# Fails only when neither client could be synced.
 sync_all_mcp_servers() {
-  local claude_result copilot_result
-
-  set +e
-  sync_mcp_servers_into "$CLAUDE_MCP_TARGET" "${HOME}/.claude.json" false native
-  claude_result=$?
-  sync_mcp_servers_into "$COPILOT_MCP_TARGET" "${HOME}/.copilot/mcp-config.json" true copilot
-  copilot_result=$?
-  set -e
-
-  if [ "$claude_result" -eq "$SYNC_ERROR" ] && [ "$copilot_result" -eq "$SYNC_ERROR" ]; then
-    return "$SYNC_ERROR"
-  fi
-
-  return "$SYNC_UPDATED"
+  local failed=0
+  sync_mcp_servers_into "$CLAUDE_MCP_TARGET" "${HOME}/.claude.json" false native || failed=$((failed + 1))
+  sync_mcp_servers_into "$COPILOT_MCP_TARGET" "${HOME}/.copilot/mcp-config.json" true copilot || failed=$((failed + 1))
+  [ "$failed" -lt 2 ]
 }
 
 # --- Claude settings (shared file merged into the untracked live file) ---------
@@ -155,16 +140,16 @@ sync_settings_into() {
 
   if [ ! -f "$CLAUDE_SETTINGS_SHARED" ]; then
     echo "Warning: Source file ${CLAUDE_SETTINGS_SHARED} not found" >&2
-    return "$SYNC_ERROR"
+    return 1
   fi
 
   if [ ! -f "$CLAUDE_SETTINGS_TARGET" ]; then
     write_file_atomically "$CLAUDE_SETTINGS_TARGET" "$(cat "$CLAUDE_SETTINGS_SHARED")"
     echo "✓ Created ${CLAUDE_SETTINGS_TARGET} from settings.shared.json"
-    return "$SYNC_UPDATED"
+    return 0
   fi
 
-  current="$(jq . "$CLAUDE_SETTINGS_TARGET")" || return "$SYNC_ERROR"
+  current="$(jq . "$CLAUDE_SETTINGS_TARGET")" || return 1
   merged="$(jq -n --slurpfile live "$CLAUDE_SETTINGS_TARGET" --slurpfile shared "$CLAUDE_SETTINGS_SHARED" '
     def uniq: reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end);
     def merge($l; $s):
@@ -175,22 +160,15 @@ sync_settings_into() {
                   else $l[$k] end)
       elif ($l | type) == "array" and ($s | type) == "array" then ($s + $l) | uniq
       else $s end;
-    merge($live[0]; $shared[0])')" || return "$SYNC_ERROR"
+    merge($live[0]; $shared[0])')" || return 1
 
   if [ "$merged" = "$current" ]; then
-    return "$SYNC_UNCHANGED"
+    return 0
   fi
 
   cp "$CLAUDE_SETTINGS_TARGET" "${CLAUDE_SETTINGS_TARGET}.bak"
   write_file_atomically "$CLAUDE_SETTINGS_TARGET" "$merged"
   echo "✓ Merged settings.shared.json into ${CLAUDE_SETTINGS_TARGET} (previous copy: settings.json.bak)"
-  return "$SYNC_UPDATED"
-}
-
-sync_claude_settings() {
-  set +e
-  sync_settings_into
-  set -e
 }
 
 # --- Remote assets -------------------------------------------------------------
@@ -203,25 +181,15 @@ sync_remote_file() {
 
   content="$(curl -fsSL "$url")" || {
     echo "Warning: Failed to fetch ${url}" >&2
-    return "$SYNC_ERROR"
+    return 1
   }
 
   if [ -f "$target" ] && [ "$(cat "$target")" = "$content" ]; then
-    return "$SYNC_UNCHANGED"
+    return 0
   fi
 
   write_file_atomically "$target" "$content"
   echo "✓ Synced ${display_name} from ${url}"
-  return "$SYNC_UPDATED"
-}
-
-sync_karpathy_guidelines() {
-  set +e
-  sync_remote_file \
-    "${KARPATHY_BASE}/CLAUDE.md" \
-    "${SCRIPT_DIR}/AGENTS.md" \
-    "ai/AGENTS.md"
-  set -e
 }
 
 record_last_sync() {
@@ -237,9 +205,10 @@ main() {
     return
   fi
 
+  # A failed settings merge or guidelines fetch is reported but does not stop the run
   sync_all_mcp_servers
-  sync_claude_settings
-  sync_karpathy_guidelines
+  sync_settings_into || true
+  sync_remote_file "${KARPATHY_BASE}/CLAUDE.md" "${SCRIPT_DIR}/AGENTS.md" "ai/AGENTS.md" || true
   record_last_sync
 }
 

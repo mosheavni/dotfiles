@@ -131,22 +131,16 @@ map('n', '<leader>sa', 'val', { remap = false, desc = 'Visually select entire bu
 map('n', '<leader>Q', ":<c-u><c-r><c-r>='let @q = '. string(getreg('q'))<cr><c-f><left>", { remap = false, desc = 'Edit macro q' })
 
 -- tabs (on managed terminals, ]t/[t cycle terminals instead)
-map('n', ']t', function()
-  local term = require 'user.terminal'
-  if term.is_tracked_buf() then
-    term.cycle 'next'
-  else
-    vim.cmd.tabnext()
-  end
-end, { remap = false, silent = true, desc = 'Next tab / terminal' })
-map('n', '[t', function()
-  local term = require 'user.terminal'
-  if term.is_tracked_buf() then
-    term.cycle 'prev'
-  else
-    vim.cmd.tabprev()
-  end
-end, { remap = false, silent = true, desc = 'Previous tab / terminal' })
+for lhs, direction in pairs { [']t'] = 'next', ['[t'] = 'prev' } do
+  map('n', lhs, function()
+    local term = require 'user.terminal'
+    if term.is_tracked_buf() then
+      term.cycle(direction)
+    else
+      vim.cmd['tab' .. direction]()
+    end
+  end, { remap = false, silent = true, desc = (direction == 'next' and 'Next' or 'Previous') .. ' tab / terminal' })
+end
 map('n', '<leader>tn', '<cmd>tabnew<cr>', { remap = false, silent = true, desc = 'New tab' })
 map('n', '<leader>tc', '<cmd>tabclose<cr>', { remap = false, silent = true, desc = 'Close tab' })
 map('n', '<leader>th', '<cmd>-tabmove<cr>', { remap = false, silent = true, desc = 'Move tab left' })
