@@ -51,7 +51,7 @@ read_mcphub_servers() {
 
   # servers.local.json (gitignored, company/machine-local servers) is layered
   # on top; it wins on a name clash. Drop servers marked "disabled": true
-  # (set via mcp-manager's UI toggle) before they ever reach a client config.
+  # before they ever reach a client config.
   local sources=("$MCPHUB_SOURCE")
   [ -f "$MCPHUB_LOCAL_SOURCE" ] && sources+=("$MCPHUB_LOCAL_SOURCE")
 

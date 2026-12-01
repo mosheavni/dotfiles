@@ -74,6 +74,9 @@ function M.end_cursor_col(text)
 end
 
 --- Float content width from display width of `text`, clamped to editor columns.
+--- Grows in 2-column steps from `min_width`: a 1-column step makes the centered
+--- float's col and the centered title's offset round on alternate keystrokes,
+--- so the title jitters left/right while typing.
 ---@param text string
 ---@param min_width number
 ---@param max_cols number
@@ -83,7 +86,12 @@ function M.compute_float_width(text, min_width, max_cols, padding)
   padding = padding or 5
   local text_width = vim.api.nvim_strwidth(text)
   local max_content = math.max(1, max_cols - 2)
-  return math.min(math.max(min_width, text_width + padding), max_content)
+  local width = math.max(min_width, text_width + padding)
+  width = width + (width - min_width) % 2
+  if width > max_content then
+    width = max_content - (max_content - min_width) % 2
+  end
+  return math.max(1, math.min(width, max_content))
 end
 
 --- Whether `scope` should anchor the float near the cursor.

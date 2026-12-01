@@ -162,7 +162,8 @@ local function setup()
   end
 
   local group = vim.api.nvim_create_augroup('nvim-lint', { clear = true })
-  vim.api.nvim_create_autocmd({ 'BufReadPost', 'BufWritePost', 'InsertLeave' }, {
+  -- TextChanged covers normal-mode edits (undo, dd, paste), so fixed errors clear without a save
+  vim.api.nvim_create_autocmd({ 'BufReadPost', 'BufWritePost', 'InsertLeave', 'TextChanged' }, {
     group = group,
     callback = function(args)
       -- Avoid linting special buffers that cannot be edited like normal files.

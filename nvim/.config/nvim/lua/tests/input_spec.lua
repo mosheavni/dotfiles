@@ -116,5 +116,22 @@ describe('user.input', function()
     it('clamps to max columns', function()
       eq(input.compute_float_width(string.rep('w', 200), 60, 80), 78)
     end)
+
+    it('keeps min_width parity when clamping on an odd-width editor', function()
+      eq(input.compute_float_width(string.rep('w', 200), 60, 81), 78)
+    end)
+
+    it('grows in 2-column steps so the centered title does not jitter', function()
+      local title_width = 20
+      local editor_cols = 120
+      local positions = {}
+      for n = 55, 110 do
+        local w = input.compute_float_width(string.rep('w', n), 60, editor_cols)
+        eq((w - 60) % 2, 0)
+        local col = math.floor((editor_cols - w) / 2)
+        positions[col + 1 + math.floor((w - title_width) / 2)] = true
+      end
+      eq(vim.tbl_count(positions), 1)
+    end)
   end)
 end)
