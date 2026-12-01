@@ -176,22 +176,14 @@ return function()
 
   api.events.subscribe(api.events.Event.FileCreated, function(file)
     vim.cmd('edit ' .. file.fname)
+  end)
 
-    local prev = { new_name = '', old_name = '' } -- Prevents duplicate events
-    vim.api.nvim_create_autocmd('User', {
-      pattern = 'NvimTreeSetup',
-      callback = function()
-        local events = require('nvim-tree.api').events
-        events.subscribe(events.Event.NodeRenamed, function(data)
-          if prev.new_name ~= data.new_name or prev.old_name ~= data.old_name then
-            data = data
-            if _G._notify_lsp_rename then
-              _G._notify_lsp_rename(data.old_name, data.new_name)
-            end
-          end
-        end)
-      end,
-    })
+  -- Tell language servers about renames and moves so they can update imports and references
+  api.events.subscribe(api.events.Event.NodeRenamed, function(data)
+    -- defined by user.lsp.rename, which loads with the LSP setup
+    if _G._notify_lsp_rename then
+      _G._notify_lsp_rename(data.old_name, data.new_name)
+    end
   end)
 
   vim.keymap.set('n', '<leader>v', function()
