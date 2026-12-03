@@ -13,14 +13,6 @@
     "claude-code-setup@claude-plugins-official": true,
     "frontend-design@claude-plugins-official": true
   },
-  "extraKnownMarketplaces": {
-    "claude-code-lsps": {
-      "source": {
-        "source": "github",
-        "repo": "Piebald-AI/claude-code-lsps"
-      }
-    }
-  },
   "alwaysThinkingEnabled": true,
   "tui": "fullscreen",
   "skipDangerousModePermissionPrompt": true,
@@ -255,5 +247,15 @@
       "**Org-specific CLIs**: kubectl, helm, terraform, terragrunt, aws, az, gh"
     ]
   },
-  "outputStyle": "Concise"
+  "outputStyle": "Concise",
+  "model": "claude-opus-5-5",
+  "advisorModel": "fable",
+  "modelSettings": {
+    "claude-sonnet-5-5": {
+      "effortLevel": "high"
+    },
+    "claude-opus-5-5": {
+      "effortLevel": "high"
+    }
+  }
 }

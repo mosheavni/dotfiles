@@ -1,9 +1,5 @@
 {
   "mcpServers": {
-    "atlassian": {
-      "type": "http",
-      "url": "https://mcp.atlassian.com/v1/mcp/authv2"
-    },
     "aws-knowledge-mcp-server": {
       "autoApprove": [
         "aws___get_regional_availability",
