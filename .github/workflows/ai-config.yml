@@ -1,0 +1,45 @@
+---
+name: AI config
+
+on:
+  push:
+    paths:
+      - ai/.claude/settings.shared.json
+      - ai/sync-ai-config.sh
+      - .github/scripts/check-ai-config.sh
+      - .github/workflows/ai-config.yml
+  pull_request:
+    paths:
+      - ai/.claude/settings.shared.json
+      - ai/sync-ai-config.sh
+      - .github/scripts/check-ai-config.sh
+      - .github/workflows/ai-config.yml
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Claude settings
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install Claude Code
+        # latest on purpose: the check should follow what the current CLI resolves
+        run: npm install --global @anthropic-ai/claude-code # zizmor: ignore[adhoc-packages]
+
+      - name: Check settings merge and auto mode config
+        run: .github/scripts/check-ai-config.sh
+
+      # AI review of the custom rules; informational, runs only with the secret set
+      - name: Critique auto mode rules
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        if: env.ANTHROPIC_API_KEY != ''
+        run: AUTO_MODE_CRITIQUE=only .github/scripts/check-ai-config.sh | tee -a "$GITHUB_STEP_SUMMARY"

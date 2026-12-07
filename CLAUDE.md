@@ -2,6 +2,8 @@
 
 macOS dotfiles managed with [GNU Stow](https://www.gnu.org/software/stow/). Each top-level directory is a stow package that mirrors `~` (`nvim/.config/nvim/` → `~/.config/nvim/`, `zsh/.zshrc` → `~/.zshrc`). `.stowrc` ignores files inside a package that must not be linked.
 
+Never work on this repository in a git worktree: `~/.claude` and the other stowed paths link into `~/.dotfiles` itself, so changes in a worktree copy are not live. Don't create or enter one; if a session starts in one, make the changes in `~/.dotfiles` instead.
+
 ## Commands
 
 ```bash
@@ -33,7 +35,7 @@ When changing Lua in `lua/user/`, update or add `nvim/.config/nvim/lua/tests/<mo
 
 - This repo is public: company-specific detail never goes in a tracked file (use gitignored `ai/.claude/rules/*.local.md`, `servers.local.json`, or the live `settings.json`).
 - `ai/sync-ai-config.sh` merges tracked shared files into untracked local ones:
-  - `ai/.claude/settings.shared.json` → `~/.claude/settings.json` (gitignored, holds company entries). Objects merge recursively, shared scalars win, arrays are unioned. Entries removed from the shared file must also be removed from the live file by hand.
+  - `ai/.claude/settings.shared.json` → `~/.claude/settings.json` (gitignored, holds company entries). Objects merge recursively, shared scalars win, arrays are unioned. Entries removed from the shared file are removed from the live file on the next sync (it keeps the last-synced copy in `~/.claude/settings.shared.synced.json`).
   - `ai/.config/mcphub/servers.json` + gitignored `servers.local.json` → MCP servers in `~/.claude.json` and Copilot.
   - Fresh machine: run it, then re-add the company entries.
 - Skills from external repos are installed by `ai/install-skills.sh` (`npx skills`); add new ones there.

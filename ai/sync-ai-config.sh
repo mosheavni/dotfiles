@@ -14,8 +14,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 readonly MCPHUB_SOURCE="${SCRIPT_DIR}/.config/mcphub/servers.json"
 readonly MCPHUB_LOCAL_SOURCE="${SCRIPT_DIR}/.config/mcphub/servers.local.json"
-readonly CLAUDE_SETTINGS_SHARED="${SCRIPT_DIR}/.claude/settings.shared.json"
-readonly CLAUDE_SETTINGS_TARGET="${HOME}/.claude/settings.json"
+readonly CLAUDE_SETTINGS_SHARED="${CLAUDE_SETTINGS_SHARED:-${SCRIPT_DIR}/.claude/settings.shared.json}"
+readonly CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}"
+readonly CLAUDE_SETTINGS_TARGET="${CLAUDE_DIR}/settings.json"
+# The shared file as of the last sync (untracked), to tell what was removed since
+readonly CLAUDE_SETTINGS_BASE="${CLAUDE_DIR}/settings.shared.synced.json"
 readonly CLAUDE_MCP_TARGET="${HOME}/.claude.json"
 readonly COPILOT_MCP_TARGET="${HOME}/.copilot/mcp-config.json"
 readonly KARPATHY_BASE="https://raw.githubusercontent.com/multica-ai/andrej-karpathy-skills/main"
@@ -130,13 +133,14 @@ sync_all_mcp_servers() {
 
 # --- Claude settings (shared file merged into the untracked live file) ---------
 #
-# Only keys present in settings.shared.json are touched: objects merge
-# recursively, shared scalars win, and arrays are unioned (shared entries first,
-# then live-only ones) so local additions survive. Entries removed from the
-# shared file therefore have to be removed from the live file by hand.
+# Three-way merge of base (the shared file as of the last sync), live and
+# shared. Objects merge recursively, shared scalars win, and arrays become the
+# shared entries followed by the live-only ones, so local additions survive.
+# Whatever the base had and the shared file no longer has is removed from the
+# live file too (a key the live file changed since is kept).
 
 sync_settings_into() {
-  local current merged
+  local current merged base="$CLAUDE_SETTINGS_BASE"
 
   if [ ! -f "$CLAUDE_SETTINGS_SHARED" ]; then
     echo "Warning: Source file ${CLAUDE_SETTINGS_SHARED} not found" >&2
@@ -145,30 +149,45 @@ sync_settings_into() {
 
   if [ ! -f "$CLAUDE_SETTINGS_TARGET" ]; then
     write_file_atomically "$CLAUDE_SETTINGS_TARGET" "$(cat "$CLAUDE_SETTINGS_SHARED")"
+    cp "$CLAUDE_SETTINGS_SHARED" "$CLAUDE_SETTINGS_BASE"
     echo "✓ Created ${CLAUDE_SETTINGS_TARGET} from settings.shared.json"
     return 0
   fi
 
-  current="$(jq . "$CLAUDE_SETTINGS_TARGET")" || return 1
-  merged="$(jq -n --slurpfile live "$CLAUDE_SETTINGS_TARGET" --slurpfile shared "$CLAUDE_SETTINGS_SHARED" '
-    def uniq: reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end);
-    def merge($l; $s):
-      if ($l | type) == "object" and ($s | type) == "object" then
-        reduce ((($l | keys_unsorted) + ($s | keys_unsorted)) | uniq)[] as $k ({};
-          .[$k] = if ($l | has($k)) and ($s | has($k)) then merge($l[$k]; $s[$k])
-                  elif ($s | has($k)) then $s[$k]
-                  else $l[$k] end)
-      elif ($l | type) == "array" and ($s | type) == "array" then ($s + $l) | uniq
-      else $s end;
-    merge($live[0]; $shared[0])')" || return 1
+  # No record of the last sync: nothing is known to be removed
+  [ -f "$base" ] || base="$CLAUDE_SETTINGS_SHARED"
 
-  if [ "$merged" = "$current" ]; then
-    return 0
+  current="$(jq . "$CLAUDE_SETTINGS_TARGET")" || return 1
+  merged="$(jq -n --slurpfile base "$base" --slurpfile live "$CLAUDE_SETTINGS_TARGET" --slurpfile shared "$CLAUDE_SETTINGS_SHARED" '
+    def uniq: reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end);
+    def merge($b; $l; $s):
+      if ($l | type) == "object" and ($s | type) == "object" then
+        (if ($b | type) == "object" then $b else {} end) as $b
+        | reduce ((($l | keys_unsorted) + ($s | keys_unsorted)) | uniq)[] as $k ({};
+            if $s | has($k) then
+              .[$k] = if $l | has($k) then merge($b[$k]; $l[$k]; $s[$k]) else $s[$k] end
+            elif ($b | has($k)) | not then .[$k] = $l[$k]
+            else
+              # removed from the shared file: keep only what the live file added
+              ($l[$k] | type) as $t
+              | if ($t == "object" or $t == "array") and ($b[$k] | type) == $t then
+                  merge($b[$k]; $l[$k]; if $t == "object" then {} else [] end) as $rest
+                  | if ($rest | length) > 0 then .[$k] = $rest else . end
+                elif $l[$k] == $b[$k] then .
+                else .[$k] = $l[$k] end
+            end)
+      elif ($l | type) == "array" and ($s | type) == "array" then
+        ($s + ($l - (if ($b | type) == "array" then $b else [] end))) | uniq
+      else $s end;
+    merge($base[0]; $live[0]; $shared[0])')" || return 1
+
+  if [ "$merged" != "$current" ]; then
+    cp "$CLAUDE_SETTINGS_TARGET" "${CLAUDE_SETTINGS_TARGET}.bak"
+    write_file_atomically "$CLAUDE_SETTINGS_TARGET" "$merged"
+    echo "✓ Merged settings.shared.json into ${CLAUDE_SETTINGS_TARGET} (previous copy: settings.json.bak)"
   fi
 
-  cp "$CLAUDE_SETTINGS_TARGET" "${CLAUDE_SETTINGS_TARGET}.bak"
-  write_file_atomically "$CLAUDE_SETTINGS_TARGET" "$merged"
-  echo "✓ Merged settings.shared.json into ${CLAUDE_SETTINGS_TARGET} (previous copy: settings.json.bak)"
+  cmp -s "$CLAUDE_SETTINGS_SHARED" "$CLAUDE_SETTINGS_BASE" || cp "$CLAUDE_SETTINGS_SHARED" "$CLAUDE_SETTINGS_BASE"
 }
 
 # --- Remote assets -------------------------------------------------------------
@@ -202,6 +221,11 @@ main() {
   if [ "${1:-}" = "--mcp-only" ]; then
     sync_all_mcp_servers
     record_last_sync
+    return
+  fi
+
+  if [ "${1:-}" = "--settings-only" ]; then
+    sync_settings_into
     return
   fi
 

@@ -54,3 +54,4 @@ telemetry/
 
 # live settings are untracked: ai/sync-ai-config.sh merges settings.shared.json into them
 settings.json
+settings.shared.synced.json
