@@ -62,19 +62,6 @@
       "type": "http",
       "url": "https://mcp.excalidraw.com"
     },
-    "fetch": {
-      "args": ["--with", "mcp<2", "mcp-server-fetch"],
-      "command": "uvx"
-    },
-    "filesystem": {
-      "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-filesystem"],
-      "autoApprove": ["read_file", "list_directory", "get_file_stats"]
-    },
-    "git": {
-      "command": "uvx",
-      "args": ["--with", "mcp<2", "mcp-server-git"]
-    },
     "github": {
       "type": "http",
       "url": "https://api.githubcopilot.com/mcp/",
@@ -83,7 +70,7 @@
       }
     },
     "kubernetes": {
-      "args": ["mcp-server-kubernetes"],
+      "args": ["-y", "mcp-server-kubernetes@4.2.5"],
       "autoApprove": [
         "explain_resource",
         "kubectl_describe",
@@ -124,6 +111,14 @@
     "playwright": {
       "command": "npx",
       "args": ["@playwright/mcp@latest"]
+    },
+    "terraform": {
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "hashicorp/terraform-mcp-server:1.4.1"]
+    },
+    "azure": {
+      "command": "npx",
+      "args": ["-y", "@azure/mcp@3.0.3", "server", "start", "--read-only"]
     }
   },
   "nativeMCPServers": {

@@ -4,7 +4,6 @@ hooks/
 package.json
 plugins/
 skills/*
-!skills/todo-sheet/
 !skills/teach/
 tasks/
 

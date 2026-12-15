@@ -1,7 +1,7 @@
 {
   "enableWorkflows": true,
   "env": {
-    "CLAUDE_CODE_SUBAGENT_MODEL": "claude-haiku-5-5"
+    "CLAUDE_CODE_SUBAGENT_MODEL": "claude-sonnet-5-5"
   },
   "enabledPlugins": {
     "lua-lsp@claude-plugins-official": true,
@@ -54,7 +54,8 @@
       "Bash(gh repo delete*)",
       "Bash(gh api*DELETE*)",
       "Bash(git push*--force*)",
-      "Bash(git push * -f*)"
+      "Bash(git push * -f*)",
+      "mcp__github__delete_repository"
     ],
     "ask": [
       "Bash(kubectl* apply *)",
@@ -114,7 +115,19 @@
       "Bash(argocd* app sync *)",
       "Bash(argocd* app rollback *)",
       "Bash(argocd* app set *)",
-      "Bash(argocd* app patch *)"
+      "Bash(argocd* app patch *)",
+      "mcp__kubernetes__kubectl_apply",
+      "mcp__kubernetes__kubectl_create",
+      "mcp__kubernetes__kubectl_patch",
+      "mcp__kubernetes__kubectl_scale",
+      "mcp__kubernetes__kubectl_rollout",
+      "mcp__kubernetes__kubectl_context",
+      "mcp__kubernetes__install_helm_chart",
+      "mcp__kubernetes__upgrade_helm_chart",
+      "mcp__kubernetes__port_forward",
+      "mcp__github__merge_pull_request",
+      "mcp__github__push_files",
+      "mcp__github__create_or_update_file"
     ],
     "allow": [
       "Bash(kubectl get *)",
@@ -251,5 +264,22 @@
     "claude-opus-5-5": {
       "effortLevel": "high"
     }
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/jq -c '.tool_input.command as $c | if ($c | test(\"\\\\b(kubectl|argocd)\\\\b[^|;&]*\\\\bdiff\\\\b\")) and ($c | test(\"unset KUBECTL_EXTERNAL_DIFF\") | not)   then {hookSpecificOutput: {hookEventName: \"PreToolUse\", updatedInput: (.tool_input + {command: (\"unset KUBECTL_EXTERNAL_DIFF; \" + $c)})}}   else empty end '"
+          },
+          {
+            "type": "command",
+            "command": "/usr/bin/jq -c 'if (.tool_input.command | test(\"\\\\bsed\\\\b[^|;&]*\\\\s-i\\\\s*(\\u0027\\u0027|\\\"\\\")\")) then {hookSpecificOutput: {hookEventName: \"PreToolUse\", permissionDecision: \"deny\", permissionDecisionReason: \"sed here is GNU sed: use sed -i \\u0027s/a/b/\\u0027 file, not BSD sed -i \\u0027\\u0027\"}} else empty end '"
+          }
+        ]
+      }
+    ]
   }
 }

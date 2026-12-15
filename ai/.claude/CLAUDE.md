@@ -37,3 +37,18 @@
 - Write the simplest code that covers the normal case. No machinery for rare cases, no exclude/allow lists to hide what fails: let it fail and fix it later.
 - Scripts and functions take only the inputs their callers actually vary. Values that never change are constants; values the platform already provides (CI env vars, cwd) are read from it. No subcommands or flags for a single use.
 - No tests unless I ask for them.
+
+# scripts and shell commands (any repo)
+
+- Readability is key. Use the tool built for the data's format or the task, not a chain of `grep`/`sed`/`awk`/`cut`/`tr`/`head`. A pipeline with more than ~2 text-munging stages is the smell: find the right tool, or write it in Python.
+- Structured data, parsed by its format (mikefarah `yq` v4 reads YAML, JSON, XML, CSV, TOML, properties):
+  - YAML: `yq '.spec.replicas' f.yaml`, edit with `yq -i '.image.tag = "1.2"' f.yaml`. Never sed/grep YAML.
+  - JSON: `jq`. CSV/TSV: `yq -p csv` (awk -F, breaks on quoted commas). XML: `yq -p xml` or `xmllint --xpath`.
+- CLIs: use their own query/output flags instead of piping text:
+  - `aws ... --query 'X[].Id' --output text`, `az ... --query ... -o tsv`, `gh ... --jq`, `gh api` (not curl + token), `helm get values -o yaml | yq`.
+  - `kubectl get -o jsonpath='{...}'` / `-o name` / `-l app=x` selectors / `--field-selector`, not `get | grep | awk '{print $1}'`. Secrets: `-o jsonpath='{.data.key}' | base64 -d`.
+  - git plumbing: `git branch --show-current`, `git rev-parse`, `git status --porcelain`, `git ls-files`, `--format`/`--pretty=format:`, not parsing human output.
+- Waiting: `kubectl wait`, `kubectl rollout status`, `aws ... wait`, `az ... wait`, not sleep/grep loops.
+- Strings and paths: shell parameter expansion (`${f##*/}`, `${f%.yaml}`, `${v//a/b}`) or `basename`/`dirname`, not `echo | sed | cut`.
+- Files and search: `fd`/`find -name`, `rg`, not `ls | grep`. Templating: `envsubst` or `yq`, not sed placeholders.
+- The tool must exist where the script runs (CI image, server): check before relying on it; if it's missing there, say so rather than falling back to sed chains.
