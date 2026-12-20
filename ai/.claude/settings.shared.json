@@ -10,8 +10,8 @@
     "swift-lsp@claude-plugins-official": true,
     "typescript-lsp@claude-plugins-official": true,
     "vercel@claude-plugins-official": false,
-    "claude-code-setup@claude-plugins-official": true,
-    "frontend-design@claude-plugins-official": true
+    "claude-code-setup@claude-plugins-official": false,
+    "frontend-design@claude-plugins-official": false
   },
   "alwaysThinkingEnabled": true,
   "tui": "fullscreen",

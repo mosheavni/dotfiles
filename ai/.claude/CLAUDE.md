@@ -25,6 +25,7 @@
 
 - Replies follow the Concise output style. Text for others (Confluence, Jira, PRs, runbooks, Slack drafts): must-haves only, no background or extra sections; when unsure a line is needed, cut it. Never cut errors, test failures or security/destructive warnings.
 - Replies to me are a TLDR: 2-4 short lines, the result and the one next step. No per-item breakdowns or background unless I ask.
+- Answer the question I asked as soon as one check settles it, then stop. Offer wider analysis in one line; don't run it unless I ask.
 
 # merging PRs
 

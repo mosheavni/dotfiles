@@ -84,21 +84,6 @@
         "ALLOW_ONLY_NON_DESTRUCTIVE_TOOLS": "true"
       }
     },
-    "memory": {
-      "args": ["-y", "@modelcontextprotocol/server-memory"],
-      "autoApprove": [
-        "create_entities",
-        "create_relations",
-        "add_observations",
-        "delete_entities",
-        "delete_observations",
-        "delete_relations",
-        "read_graph",
-        "search_nodes",
-        "open_nodes"
-      ],
-      "command": "npx"
-    },
     "mongodb": {
       "command": "npx",
       "args": ["-y", "mongodb-mcp-server@latest", "--readOnly"],
@@ -113,8 +98,8 @@
       "args": ["@playwright/mcp@latest"]
     },
     "terraform": {
-      "command": "docker",
-      "args": ["run", "-i", "--rm", "hashicorp/terraform-mcp-server:1.4.1"]
+      "command": "terraform-mcp-server",
+      "args": ["stdio"]
     },
     "azure": {
       "command": "npx",
