@@ -32,7 +32,12 @@ fi
 # --- sync-ai-config.sh: three-way settings merge -------------------------------
 
 sync_fixture() {
-  CLAUDE_CONFIG_DIR="${TMP}/live" CLAUDE_SETTINGS_SHARED="${TMP}/shared.json" "$SYNC" --settings-only >/dev/null
+  (
+    export CLAUDE_CONFIG_DIR="${TMP}/live" CLAUDE_SETTINGS_SHARED="${TMP}/shared.json"
+    # shellcheck source=/dev/null
+    source "$SYNC"
+    sync_settings_into >/dev/null
+  )
 }
 
 live() {

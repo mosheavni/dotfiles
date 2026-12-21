@@ -256,7 +256,6 @@
   },
   "outputStyle": "Concise",
   "model": "claude-opus-5-5",
-  "advisorModel": "fable",
   "modelSettings": {
     "claude-sonnet-5-5": {
       "effortLevel": "high"

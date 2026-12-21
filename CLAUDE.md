@@ -31,14 +31,16 @@ When changing Lua in `lua/user/`, update or add `nvim/.config/nvim/lua/tests/<mo
 | Repository root with a leading dot         | Repository-local tooling config, never stowed |
 | Gitignored (+ `.stowrc` if in a package)   | Generated/local output                        |
 
-## AI config (`ai/` → `~/.claude/`, `~/AGENTS.md`)
+## AI config (`ai/` → `~/.claude/`)
 
 - This repo is public: company-specific detail never goes in a tracked file (use gitignored `ai/.claude/rules/*.local.md`, `servers.local.json`, or the live `settings.json`).
 - `ai/sync-ai-config.sh` merges tracked shared files into untracked local ones:
   - `ai/.claude/settings.shared.json` → `~/.claude/settings.json` (gitignored, holds company entries). Objects merge recursively, shared scalars win, arrays are unioned. Entries removed from the shared file are removed from the live file on the next sync (it keeps the last-synced copy in `~/.claude/settings.shared.synced.json`).
   - `ai/.config/mcphub/servers.json` + gitignored `servers.local.json` → MCP servers in `~/.claude.json` and Copilot.
+  - External skills (`SKILLS` in the script, `npx skills`) → installed and updated in `~/.claude/skills/`; add new ones there.
+  - Plugins enabled in `~/.claude/settings.json` → installed when missing. Shared plugins go in `enabledPlugins` of `settings.shared.json`.
+  - `.zshrc` runs it once a day in the background; output goes to `~/Library/Logs/ai-sync.log`.
   - Fresh machine: run it, then re-add the company entries.
-- Skills from external repos are installed by `ai/install-skills.sh` (`npx skills`); add new ones there.
 
 ## Neovim
 

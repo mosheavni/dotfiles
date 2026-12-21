@@ -6,7 +6,11 @@
 #   per-client entries in Claude/Copilot)
 # - Claude settings (settings.shared.json merged into the untracked
 #   ~/.claude/settings.json, which keeps company/machine-local entries)
-# - Karpathy agent guidelines (remote → AGENTS.md)
+# - Skills from external repos (npx skills), installed and updated
+# - Plugins enabled in settings.json, installed when missing
+#
+# Every step is idempotent. Sourcing the script defines the functions without
+# running them (CI tests sync_settings_into that way).
 
 set -e
 
@@ -21,8 +25,13 @@ readonly CLAUDE_SETTINGS_TARGET="${CLAUDE_DIR}/settings.json"
 readonly CLAUDE_SETTINGS_BASE="${CLAUDE_DIR}/settings.shared.synced.json"
 readonly CLAUDE_MCP_TARGET="${HOME}/.claude.json"
 readonly COPILOT_MCP_TARGET="${HOME}/.copilot/mcp-config.json"
-readonly KARPATHY_BASE="https://raw.githubusercontent.com/multica-ai/andrej-karpathy-skills/main"
-readonly LAST_SYNC_FILE="${HOME}/last-ai-sync.txt"
+# "repo:skill"
+readonly SKILLS=(
+  "mattpocock/skills:grill-me"
+  "mattpocock/skills:grilling" # grill-me only hands off to it
+  "mattpocock/skills:teach"
+)
+readonly LAST_SYNC_FILE="${HOME}/.cache/ai-sync-stamp"
 
 require_commands() {
   local cmd missing=0
@@ -190,50 +199,39 @@ sync_settings_into() {
   cmp -s "$CLAUDE_SETTINGS_SHARED" "$CLAUDE_SETTINGS_BASE" || cp "$CLAUDE_SETTINGS_SHARED" "$CLAUDE_SETTINGS_BASE"
 }
 
-# --- Remote assets -------------------------------------------------------------
+# --- Skills (npx skills) and plugins (claude plugin) ---------------------------
 
-sync_remote_file() {
-  local url="$1"
-  local target="$2"
-  local display_name="$3"
-  local content
+sync_skills() {
+  local entry
+  for entry in "${SKILLS[@]}"; do
+    [ -d "${CLAUDE_DIR}/skills/${entry##*:}" ] ||
+      npx -y skills add -g -y "${entry%%:*}" -s "${entry##*:}" -a claude-code
+  done
+  npx -y skills update -g -y
+}
 
-  content="$(curl -fsSL "$url")" || {
-    echo "Warning: Failed to fetch ${url}" >&2
-    return 1
-  }
-
-  if [ -f "$target" ] && [ "$(cat "$target")" = "$content" ]; then
-    return 0
-  fi
-
-  write_file_atomically "$target" "$content"
-  echo "✓ Synced ${display_name} from ${url}"
+sync_plugins() {
+  local installed plugin
+  installed="$(claude plugin list --json | jq -r '.[].id')"
+  for plugin in $(jq -r '.enabledPlugins // {} | to_entries[] | select(.value) | .key' "$CLAUDE_SETTINGS_TARGET"); do
+    grep -qxF "$plugin" <<<"$installed" || claude plugin install "$plugin"
+  done
 }
 
 record_last_sync() {
+  mkdir -p "$(dirname "$LAST_SYNC_FILE")"
   date >"$LAST_SYNC_FILE"
 }
 
 main() {
-  require_commands jq curl || exit 1
+  require_commands jq npx claude || exit 1
 
-  if [ "${1:-}" = "--mcp-only" ]; then
-    sync_all_mcp_servers
-    record_last_sync
-    return
-  fi
-
-  if [ "${1:-}" = "--settings-only" ]; then
-    sync_settings_into
-    return
-  fi
-
-  # A failed settings merge or guidelines fetch is reported but does not stop the run
-  sync_all_mcp_servers
+  # A failed step is reported but does not stop the others
+  sync_all_mcp_servers || true
   sync_settings_into || true
-  sync_remote_file "${KARPATHY_BASE}/CLAUDE.md" "${SCRIPT_DIR}/AGENTS.md" "ai/AGENTS.md" || true
+  sync_skills || echo "Warning: skills sync failed" >&2
+  sync_plugins || echo "Warning: plugins sync failed" >&2
   record_last_sync
 }
 
-main "$@"
+[ "${BASH_SOURCE[0]}" != "$0" ] || main

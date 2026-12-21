@@ -10,7 +10,7 @@ export LC_CTYPE=en_US.UTF-8
 export LC_ALL=en_US.UTF-8
 
 # --- PATH -------------------------------------------------------------------
-typeset -gU path fpath  # no duplicates
+typeset -gU path fpath # no duplicates
 export PNPM_HOME="$HOME/Library/pnpm"
 path=(
   ${ASDF_DATA_DIR:-$HOME/.asdf}/shims
@@ -29,7 +29,7 @@ path=(
   $PNPM_HOME
   $path
 )
-path+=($HOME/Repos/moshe/devops-scripts/*(N/x))  # each subdir, if any
+path+=($HOME/Repos/moshe/devops-scripts/*(N/x)) # each subdir, if any
 export PATH
 
 # --- Plugins (antidote) -----------------------------------------------------
@@ -90,9 +90,12 @@ export KUBERNETES_EXEC_INFO='{"apiVersion": "client.authentication.k8s.io/v1beta
 
 # --- AI config sync (once a day, in the background) -------------------------
 () {
-  local stamp=$HOME/last-ai-sync.txt
+  local stamp=$HOME/.cache/ai-sync-stamp
   if [[ ! -f $stamp || $(date +%Y%m%d) != $(date -r $stamp +%Y%m%d 2>/dev/null) ]]; then
-    ~/.dotfiles/ai/sync-ai-config.sh 2>/dev/null &|
+    {
+      date
+      ~/.dotfiles/ai/sync-ai-config.sh
+    } >>~/Library/Logs/ai-sync.log 2>&1 &|
   fi
 }
 

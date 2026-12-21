@@ -19,7 +19,7 @@
 
 # commands I run myself
 
-- For commands I run (syncs, applies, logins, rollouts, anything stateful), give exactly ONE per message in its own `bash` block plus one line on the expected output, then wait for my pasted output. Never a list, script or "next, run...". Filter noisy output with grep/awk.
+- For commands I run (syncs, applies, logins, rollouts, anything stateful), give exactly ONE per message in its own `bash` block plus one line on the expected output, then wait for my pasted output. Never a list, script or "next, run...". Filter noisy output with grep/awk. Start repo-relative commands with `cd <repo path> &&` so they run from any directory.
 
 # writing
 

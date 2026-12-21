@@ -19,7 +19,7 @@
 - [Usage](#usage)
 - [Usage (just NVIM)](#usage-just-nvim)
 - [Additional stuff](#additional-stuff)
-- [AI / Claude Code Skills](#ai--claude-code-skills)
+- [AI / Claude Code](#ai--claude-code)
 - [Vimium (Chrome)](#vimium-chrome)
 - [GitHub notifications on macOS](#github-notifications-on-macos)
 - [Troubleshooting](#troubleshooting)
@@ -107,15 +107,13 @@ NVIM_APPNAME=mosheavni/dotfiles/nvim/.config/nvim nvim
 
 - Mac App Store apps (the `mas` entries in the `Brewfile`) install via `brew bundle` — sign into the App Store first
 
-## AI / Claude Code Skills
+## AI / Claude Code
 
-Claude Code skills extend the `/skill-name` slash command system. Skills live in `~/.claude/skills/`.
+`ai/sync-ai-config.sh` syncs MCP servers and settings, installs and updates external skills (`SKILLS` in the script) and installs the plugins enabled in `~/.claude/settings.json`. `.zshrc` runs it once a day in the background (log: `~/Library/Logs/ai-sync.log`).
 
 ```bash
-./ai/install-skills.sh
+./ai/sync-ai-config.sh
 ```
-
-Verify with `npx skills ls -g`.
 
 ## Vimium (Chrome)
 
