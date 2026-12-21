@@ -18,8 +18,10 @@ local function sort_brewfile()
   vim.api.nvim_buf_set_lines(0, 0, -1, false, sorted)
 end
 
+local group = vim.api.nvim_create_augroup('SortBrewfile', { clear = false })
+vim.api.nvim_clear_autocmds { group = group, buffer = 0 }
 vim.api.nvim_create_autocmd('BufWritePre', {
-  group = vim.api.nvim_create_augroup('SortBrewfile', { clear = true }),
-  pattern = 'brewfile',
+  group = group,
+  buffer = 0,
   callback = sort_brewfile,
 })

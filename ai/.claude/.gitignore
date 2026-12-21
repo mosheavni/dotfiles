@@ -4,7 +4,6 @@ hooks/
 package.json
 plugins/
 skills/*
-!skills/teach/
 tasks/
 
 # runtime files

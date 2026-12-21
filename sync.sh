@@ -19,6 +19,8 @@ update_asdf() {
 
 update_brew() {
   log "brew — bundle, update, upgrade"
+  # Homebrew 7 asks for confirmation by default.
+  export HOMEBREW_NO_ASK=1
   trust_brewfile_taps
   local file
   while IFS= read -r file; do
