@@ -33,6 +33,7 @@ jobs/
 work-triage/
 image-cache/
 stats-cache.json
+rm-guard/
 
 # org/remote-managed state (pulled from server, machine-local)
 policy-limits.json
@@ -49,6 +50,7 @@ settings.local.json
 feedback/
 scheduled-tasks/
 telemetry/
+rules/devops-team.md
 
 # live settings are untracked: ai/sync-ai-config.sh merges settings.shared.json into them
 settings.json

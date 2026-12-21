@@ -13,7 +13,6 @@ npm
 npm-groovy-lint
 prettier
 quicktype
-typescript
 vim-language-server
 vscode-langservers-extracted
 yarn
