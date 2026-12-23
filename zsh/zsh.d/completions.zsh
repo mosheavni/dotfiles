@@ -1,9 +1,10 @@
+#!/bin/zsh
 load_completion_from_cmd() {
   local cmd=$1
   local args=("${@:2}")
   local completion_file="${ZSH_CACHE_DIR}/completions/_${cmd}"
 
-  [[ -n $commands[$cmd] ]] || return
+  [[ -n $ZSH_CACHE_DIR && -n $commands[$cmd] ]] || return
 
   # Regenerate if missing or older than 30 days
   if [[ ! -f $completion_file ]] || [[ $(find "$completion_file" -mtime +30 2>/dev/null) ]]; then
