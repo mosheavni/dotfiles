@@ -2,7 +2,7 @@
 
 # Maintain local AI tooling configuration.
 #
-# - MCP servers (servers.json + gitignored servers.local.json → native
+# - MCP servers (servers.json + gitignored servers.local.json merged into native
 #   per-client entries in Claude/Copilot)
 # - Claude settings (settings.shared.json merged into the untracked
 #   ~/.claude/settings.json, which keeps company/machine-local entries)
@@ -92,7 +92,7 @@ sync_mcp_servers_into() {
   local display_name="$2"
   local create_if_missing="${3:-false}"
   local target_format="${4:-native}"
-  local source_mcp current_mcp
+  local source_mcp current_mcp merged_mcp
 
   ensure_mcp_target_file "$target_file" "$create_if_missing" || return 1
 
@@ -122,14 +122,18 @@ sync_mcp_servers_into() {
     )')"
   fi
 
-  current_mcp="$(jq '.mcpServers' "$target_file")"
+  # Merge, never replace: servers added by hand (`claude mcp add`) stay.
+  # servers.json wins on a name clash. Removing one from servers.json does not
+  # remove it here: use `claude mcp remove <name> -s user`.
+  current_mcp="$(jq '.mcpServers // {}' "$target_file")"
+  merged_mcp="$(jq -n --argjson current "$current_mcp" --argjson source "$source_mcp" '$current + $source')"
 
-  if [ "$source_mcp" = "$current_mcp" ]; then
+  if [ "$merged_mcp" = "$current_mcp" ]; then
     return 0
   fi
 
-  write_file_atomically "$target_file" "$(jq --argjson mcp "$source_mcp" '.mcpServers = $mcp' "$target_file")"
-  echo "✓ Synced MCP servers from servers.json to ${display_name}"
+  write_file_atomically "$target_file" "$(jq --argjson mcp "$merged_mcp" '.mcpServers = $mcp' "$target_file")"
+  echo "✓ Merged MCP servers from servers.json into ${display_name}"
 }
 
 # Fails only when neither client could be synced.
