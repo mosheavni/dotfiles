@@ -33,6 +33,12 @@ return {
     vim.bo.modifiable = false
     vim.notify('Left: backup (' .. os.date('%Y-%m-%d %H:%M:%S', vim.fn.getftime(backup)) .. ')', vim.log.levels.INFO, { title = title })
   end,
+  ['[Terraform] terraform init'] = function()
+    if vim.fn.exists ':TerraformInit' ~= 2 then
+      return vim.notify('Not a terraform buffer.', vim.log.levels.WARN, { title = 'Terraform' })
+    end
+    vim.cmd.TerraformInit()
+  end,
   ['[Terraform] Remove terragrunt files'] = function()
     local scan_dir = require 'plenary.scandir'
     local terraform_repo = require('user.git').get_toplevel_sync()

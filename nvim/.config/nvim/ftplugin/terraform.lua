@@ -9,6 +9,20 @@ local bufname = vim.api.nvim_buf_get_name(0)
 local is_real_file = bufname ~= '' and vim.bo.buftype == '' and vim.fn.filereadable(bufname) == 1
 local dir = is_real_file and vim.fn.fnamemodify(bufname, ':p:h') or ''
 
+local function terraform_init(init_dir)
+  local terminal = require 'user.terminal'
+  local buf, job_id = terminal.open { cwd = init_dir, name = 'terraform init', focus = false }
+  if job_id and buf then
+    vim.schedule(function()
+      terminal.send('terraform init', { buf = buf })
+    end)
+  end
+end
+
+vim.api.nvim_buf_create_user_command(0, 'TerraformInit', function()
+  terraform_init(dir ~= '' and dir or vim.fn.getcwd())
+end, { nargs = 0, desc = "Run terraform init in a split terminal in the file's directory" })
+
 _G.__tf_init_prompted = _G.__tf_init_prompted or {}
 local prompted = _G.__tf_init_prompted
 
@@ -31,13 +45,7 @@ if dir ~= '' and not in_module_path and not prompted[dir] and vim.fn.isdirectory
         if choice ~= 'Yes' then
           return
         end
-        local terminal = require 'user.terminal'
-        local buf, job_id = terminal.open { cwd = dir, name = 'terraform init', focus = false }
-        if job_id and buf then
-          vim.schedule(function()
-            terminal.send('terraform init', { buf = buf })
-          end)
-        end
+        terraform_init(dir)
       end)
     end, ok and 100 or 0)
   end)
