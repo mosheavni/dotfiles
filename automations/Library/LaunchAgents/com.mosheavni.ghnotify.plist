@@ -4,17 +4,16 @@
 <dict>
   <key>Label</key>
   <string>com.mosheavni.ghnotify</string>
+  <!-- launchd doesn't expand $HOME, so the shell does it, for the log paths too -->
   <key>ProgramArguments</key>
   <array>
-    <string>/Users/mosheavni/.local/bin/gh-notify.sh</string>
+    <string>/bin/sh</string>
+    <string>-c</string>
+    <string>d="$HOME/.cache/gh-notify"; mkdir -p "$d"; exec "$HOME/.local/bin/gh-notify.sh" &gt;&gt;"$d/stdout.log" 2&gt;&gt;"$d/stderr.log"</string>
   </array>
   <key>StartInterval</key>
   <integer>60</integer>
   <key>RunAtLoad</key>
   <true/>
-  <key>StandardOutPath</key>
-  <string>/Users/mosheavni/.cache/gh-notify/stdout.log</string>
-  <key>StandardErrorPath</key>
-  <string>/Users/mosheavni/.cache/gh-notify/stderr.log</string>
 </dict>
 </plist>

@@ -19,9 +19,9 @@ _style() { # _style <fg> <prefix> <msg...>
   local fg="$1" prefix="$2"; shift 2
   if have gum; then gum style --foreground "$fg" "$prefix $*"; else echo "$prefix $*"; fi
 }
-ok()   { _style 42  "✓" "$@"; }
+ok() { _style 42 "✓" "$@"; }
 warn() { _style 214 "!" "$@"; }
-err()  { _style 196 "✗" "$@"; }
+err() { _style 196 "✗" "$@"; }
 info() { _style 244 "·" "$@"; }
 
 header() {
@@ -36,7 +36,9 @@ confirm() { # confirm <prompt> -> 0 if yes
   if have gum; then
     gum confirm "$1"
   else
-    local a; read -r -p "$1 [y/N] " a; [[ "$a" == [yY]* ]]
+    local a
+    read -r -p "$1 [y/N] " a
+    [[ "$a" == [yY]* ]]
   fi
 }
 
@@ -89,7 +91,7 @@ ensure_auth() {
   fi
   local scopes
   scopes=$(gh auth status 2>&1 | sed -n 's/.*Token scopes: //p' | head -1 || true)
-  if echo "$scopes" | grep -Eq "'(repo|notifications)'"; then
+  if grep -Eq "'(repo|notifications)'" <<<"$scopes"; then
     ok "Token scope OK for notifications"
   else
     warn "Token scopes ($scopes) may lack notifications access"
@@ -107,8 +109,8 @@ ensure_auth() {
 
 ensure_agent() {
   launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
-  launchctl bootstrap "$DOMAIN" "$PLIST"
   launchctl enable "$DOMAIN/$LABEL"
+  launchctl bootstrap "$DOMAIN" "$PLIST"
   launchctl kickstart "$DOMAIN/$LABEL"
   sleep 1
   local rc

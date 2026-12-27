@@ -1,6 +1,6 @@
 # git worktrees
 
-- After a worktree's PR is merged, remove the worktree right away without asking: `ExitWorktree` with removal for native ones; otherwise `git worktree remove <path>` (`--force` only for untracked files verified safe to drop), then `git branch -d <branch>`. Skip only if I want to keep working there or it holds uncommitted/unpushed work.
+- After a worktree's PR is merged, remove the worktree right away without asking: `ExitWorktree` with removal for native ones; otherwise `git worktree remove <path>` (`--force` only for untracked files verified safe to drop), then `git branch -D <branch>` once its tip equals the merged PR's head commit (`gh pr view <pr> --json headRefOid`): `-d` refuses after a squash merge. Skip only if I want to keep working there or it holds uncommitted/unpushed work.
 
 # dotfiles
 
@@ -9,6 +9,7 @@
 
 # shell
 
+- `rm` is aliased to `rm -i` and hangs waiting for an answer: use `command rm -f` in commands you run.
 - `sed` is GNU sed: `sed -i 's/a/b/' file`, never BSD `sed -i '' ...`.
 
 # argocd / kubectl

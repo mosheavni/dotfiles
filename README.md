@@ -141,10 +141,9 @@ The script is interactive (uses [`gum`](https://github.com/charmbracelet/gum)) a
 Manage the agent:
 
 ```bash
-launchctl bootout gui/$(id -u)/com.mosheavni.ghnotify                                # pause
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.mosheavni.ghnotify.plist # resume
-~/.local/bin/gh-notify.sh                                                            # run once
-tail -f ~/.cache/gh-notify/error.log                                                 # debug
+gh-notify-toggle.sh                  # turn off / on (survives reboots)
+~/.local/bin/gh-notify.sh            # run once
+tail -f ~/.cache/gh-notify/error.log # debug
 ```
 
 ## Troubleshooting

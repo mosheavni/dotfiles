@@ -1,3 +1,2 @@
 --ignore=requirements.txt
---ignore=install-skills.sh
 --ignore=sync-ai-config.sh
