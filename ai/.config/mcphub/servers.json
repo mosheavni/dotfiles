@@ -22,11 +22,6 @@
       ],
       "command": "uvx"
     },
-    "awslabs.aws-api-mcp-server": {
-      "args": ["awslabs.aws-api-mcp-server@latest"],
-      "command": "uvx",
-      "disabled": true
-    },
     "awslabs.cloudwatch-mcp-server": {
       "args": ["awslabs.cloudwatch-mcp-server@latest"],
       "autoApprove": [],
@@ -38,21 +33,6 @@
         "FASTMCP_LOG_LEVEL": "ERROR"
       },
       "transportType": "stdio"
-    },
-    "awslabs.eks-mcp-server": {
-      "args": [
-        "awslabs.eks-mcp-server@latest",
-        "--allow-write",
-        "--allow-sensitive-data-access"
-      ],
-      "autoApprove": [],
-      "command": "uvx",
-      "disabled": true,
-      "env": {
-        "AWS_DEFAULT_REGION": "us-east-1",
-        "AWS_REGION": "us-east-1",
-        "FASTMCP_LOG_LEVEL": "ERROR"
-      }
     },
     "cloudflare-api": {
       "type": "http",
@@ -83,15 +63,6 @@
       "env": {
         "ALLOW_ONLY_NON_DESTRUCTIVE_TOOLS": "true"
       }
-    },
-    "mongodb": {
-      "command": "npx",
-      "args": ["-y", "mongodb-mcp-server@latest", "--readOnly"],
-      "disabled": true
-    },
-    "supabase": {
-      "type": "http",
-      "url": "https://mcp.supabase.com/mcp?features=docs%2Caccount%2Cdatabase%2Cdebugging%2Cdevelopment%2Cfunctions%2Cbranching"
     },
     "playwright": {
       "command": "npx",
