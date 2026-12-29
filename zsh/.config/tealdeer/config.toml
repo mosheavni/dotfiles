@@ -1,0 +1,3 @@
+[updates]
+# Use the macOS keychain so a TLS-intercepting corporate proxy CA is trusted.
+tls_backend = "rustls-with-native-roots"

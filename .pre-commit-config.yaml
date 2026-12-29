@@ -43,7 +43,7 @@ repos:
         language: system
         entry: stylua --check --search-parent-directories
         types: [lua]
-        files: ^(nvim|wezterm)/
+        files: ^(hammerspoon|nvim|wezterm)/
       - id: shellcheck
         name: shellcheck
         language: system

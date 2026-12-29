@@ -9,7 +9,7 @@
 
 # shell
 
-- `rm` is aliased to `rm -i` and hangs waiting for an answer: use `command rm -f` in commands you run.
+- `rm`, `cp` and `mv` are aliased to `-i`: they hang, or silently skip the overwrite. Use `command rm -f`, `command cp`, `command mv` in commands you run.
 - `sed` is GNU sed: `sed -i 's/a/b/' file`, never BSD `sed -i '' ...`.
 
 # argocd / kubectl
