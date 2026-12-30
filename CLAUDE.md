@@ -33,10 +33,10 @@ When changing Lua in `lua/user/`, update or add `nvim/.config/nvim/lua/tests/<mo
 
 ## AI config (`ai/` → `~/.claude/`)
 
-- This repo is public: company-specific detail never goes in a tracked file (use gitignored `ai/.claude/rules/*.local.md`, `servers.local.json`, or the live `settings.json`).
+- This repo is public: company-specific detail never goes in a tracked file (use gitignored `ai/.claude/rules/*.local.md`, `~/corp-mcp.json`, or the live `settings.json`).
 - `ai/sync-ai-config.sh` merges tracked shared files into untracked local ones:
   - `ai/.claude/settings.shared.json` → `~/.claude/settings.json` (gitignored, holds company entries). Objects merge recursively, shared scalars win, arrays are unioned. Entries removed from the shared file are removed from the live file on the next sync (it keeps the last-synced copy in `~/.claude/settings.shared.synced.json`).
-  - `ai/.config/mcphub/servers.json` + gitignored `servers.local.json` → MCP servers in `~/.claude.json` and Copilot.
+  - `ai/.config/mcphub/servers.json` + `~/corp-mcp.json` (company servers, same format, outside the repo) → MCP servers in `~/.claude.json` and Copilot. A server removed from both files is removed from the clients on the next sync; ones added by hand (`claude mcp add`) stay.
   - External skills (`SKILLS` in the script, `npx skills`) → installed and updated in `~/.claude/skills/`; add new ones there.
   - Plugins enabled in `~/.claude/settings.json` → installed when missing. Shared plugins go in `enabledPlugins` of `settings.shared.json`.
   - `.zshrc` runs it once a day in the background; output goes to `~/Library/Logs/ai-sync.log`.

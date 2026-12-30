@@ -105,6 +105,18 @@ autocmd({ 'FileType' }, {
     vim.opt_local.spelllang = { 'en' }
   end,
 })
+autocmd('BufWinEnter', {
+  desc = 'Text box edited through Hammerspoon: wrap lines, no heading required',
+  group = special_filetypes,
+  pattern = '*/edit-in-nvim.md',
+  callback = function()
+    vim.wo.wrap = true
+    -- nvim-lint is loaded in a scheduled callback
+    vim.schedule(function()
+      require('lint').linters.markdownlint.args = { '--disable', 'MD041', '--stdin' }
+    end)
+  end,
+})
 
 -- Quickfix
 local quickfix_au = vim.api.nvim_create_augroup('QuickFixAu', { clear = true })

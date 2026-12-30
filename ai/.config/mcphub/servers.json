@@ -1,39 +1,5 @@
 {
   "mcpServers": {
-    "aws-knowledge-mcp-server": {
-      "autoApprove": [
-        "aws___get_regional_availability",
-        "aws___list_regions",
-        "aws___read_documentation",
-        "aws___recommend",
-        "aws___search_documentation"
-      ],
-      "type": "http",
-      "url": "https://knowledge-mcp.global.api.aws"
-    },
-    "aws-mcp": {
-      "args": [
-        "mcp-proxy-for-aws@1.6.3",
-        "https://aws-mcp.us-east-1.api.aws/mcp",
-        "--metadata",
-        "AWS_REGION=us-east-1",
-        "--read-only",
-        "--disable-telemetry"
-      ],
-      "command": "uvx"
-    },
-    "awslabs.cloudwatch-mcp-server": {
-      "args": ["awslabs.cloudwatch-mcp-server@latest"],
-      "autoApprove": [],
-      "command": "uvx",
-      "disabled": false,
-      "env": {
-        "AWS_DEFAULT_REGION": "us-east-1",
-        "AWS_REGION": "us-east-1",
-        "FASTMCP_LOG_LEVEL": "ERROR"
-      },
-      "transportType": "stdio"
-    },
     "cloudflare-api": {
       "type": "http",
       "url": "https://mcp.cloudflare.com/mcp"
@@ -41,13 +7,6 @@
     "excalidraw": {
       "type": "http",
       "url": "https://mcp.excalidraw.com"
-    },
-    "github": {
-      "type": "http",
-      "url": "https://api.githubcopilot.com/mcp/",
-      "headers": {
-        "Authorization": "Bearer ${cmd: gh auth token --user mosheavni}"
-      }
     },
     "kubernetes": {
       "args": ["-y", "mcp-server-kubernetes@4.2.5"],
@@ -67,14 +26,6 @@
     "playwright": {
       "command": "npx",
       "args": ["@playwright/mcp@latest"]
-    },
-    "terraform": {
-      "command": "terraform-mcp-server",
-      "args": ["stdio"]
-    },
-    "azure": {
-      "command": "npx",
-      "args": ["-y", "@azure/mcp@3.0.3", "server", "start", "--read-only"]
     }
   },
   "nativeMCPServers": {

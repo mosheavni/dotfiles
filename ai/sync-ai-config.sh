@@ -2,7 +2,7 @@
 
 # Maintain local AI tooling configuration.
 #
-# - MCP servers (servers.json + gitignored servers.local.json merged into native
+# - MCP servers (servers.json + the company's ~/corp-mcp.json merged into native
 #   per-client entries in Claude/Copilot)
 # - Claude settings (settings.shared.json merged into the untracked
 #   ~/.claude/settings.json, which keeps company/machine-local entries)
@@ -17,7 +17,9 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 readonly MCPHUB_SOURCE="${SCRIPT_DIR}/.config/mcphub/servers.json"
-readonly MCPHUB_LOCAL_SOURCE="${SCRIPT_DIR}/.config/mcphub/servers.local.json"
+readonly CORP_MCP_SOURCE="${HOME}/corp-mcp.json"
+# The servers as of the last sync, to tell what was removed since
+readonly MCP_BASE="${HOME}/.cache/ai-sync-mcp.json"
 readonly CLAUDE_SETTINGS_SHARED="${CLAUDE_SETTINGS_SHARED:-${SCRIPT_DIR}/.claude/settings.shared.json}"
 readonly CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}"
 readonly CLAUDE_SETTINGS_TARGET="${CLAUDE_DIR}/settings.json"
@@ -61,11 +63,11 @@ read_mcphub_servers() {
     return 1
   fi
 
-  # servers.local.json (gitignored, company/machine-local servers) is layered
-  # on top; it wins on a name clash. Drop servers marked "disabled": true
-  # before they ever reach a client config.
+  # corp-mcp.json (company servers, outside this public repo) is layered on
+  # top; it wins on a name clash. Drop servers marked "disabled": true before
+  # they ever reach a client config.
   local sources=("$MCPHUB_SOURCE")
-  [ -f "$MCPHUB_LOCAL_SOURCE" ] && sources+=("$MCPHUB_LOCAL_SOURCE")
+  [ -f "$CORP_MCP_SOURCE" ] && sources+=("$CORP_MCP_SOURCE")
 
   jq -s '[.[] | .mcpServers // {}] | add | to_entries | map(select(.value.disabled != true)) | from_entries' "${sources[@]}"
 }
@@ -92,7 +94,7 @@ sync_mcp_servers_into() {
   local display_name="$2"
   local create_if_missing="${3:-false}"
   local target_format="${4:-native}"
-  local source_mcp current_mcp merged_mcp
+  local source_mcp current_mcp merged_mcp base_mcp='{}'
 
   ensure_mcp_target_file "$target_file" "$create_if_missing" || return 1
 
@@ -122,18 +124,19 @@ sync_mcp_servers_into() {
     )')"
   fi
 
-  # Merge, never replace: servers added by hand (`claude mcp add`) stay.
-  # servers.json wins on a name clash. Removing one from servers.json does not
-  # remove it here: use `claude mcp remove <name> -s user`.
-  current_mcp="$(jq '.mcpServers // {}' "$target_file")"
-  merged_mcp="$(jq -n --argjson current "$current_mcp" --argjson source "$source_mcp" '$current + $source')"
+  # Servers added by hand (`claude mcp add`) stay. The source files win on a
+  # name clash, and a server removed from them since the last sync is removed.
+  [ ! -f "$MCP_BASE" ] || base_mcp="$(cat "$MCP_BASE")"
+  current_mcp="$(jq '.mcpServers // {}' "$target_file")" || return 1
+  merged_mcp="$(jq -n --argjson base "$base_mcp" --argjson current "$current_mcp" --argjson source "$source_mcp" '
+    reduce (($base | keys) - ($source | keys))[] as $name ($current; del(.[$name])) + $source')" || return 1
 
   if [ "$merged_mcp" = "$current_mcp" ]; then
     return 0
   fi
 
   write_file_atomically "$target_file" "$(jq --argjson mcp "$merged_mcp" '.mcpServers = $mcp' "$target_file")"
-  echo "✓ Merged MCP servers from servers.json into ${display_name}"
+  echo "✓ Synced MCP servers into ${display_name}"
 }
 
 # Fails only when neither client could be synced.
@@ -141,6 +144,8 @@ sync_all_mcp_servers() {
   local failed=0
   sync_mcp_servers_into "$CLAUDE_MCP_TARGET" "${HOME}/.claude.json" false native || failed=$((failed + 1))
   sync_mcp_servers_into "$COPILOT_MCP_TARGET" "${HOME}/.copilot/mcp-config.json" true copilot || failed=$((failed + 1))
+  # Recorded only when both succeeded, so a failed client still gets the removals next time
+  [ "$failed" -gt 0 ] || write_file_atomically "$MCP_BASE" "$(read_mcphub_servers)"
   [ "$failed" -lt 2 ]
 }
 
