@@ -24,6 +24,11 @@ local function copy_branch_to_clipboard()
   end)
 end
 
+-- defer: closing an fzf picker leaves a pending |stopinsert| that would drop the input into Normal mode
+local function after_fzf_close(fn)
+  vim.defer_fn(fn, 100)
+end
+
 local function create_worktree()
   local main = git_funcs.get_worktrees_sync()[1]
   if not main then
@@ -55,11 +60,13 @@ local function create_worktree()
         if choice ~= NEW_BRANCH then
           return create(choice)
         end
-        vim.ui.input({ prompt = 'New branch name❯ ' }, function(branch)
-          branch = vim.trim(branch or '')
-          if branch ~= '' then
-            create(branch)
-          end
+        after_fzf_close(function()
+          vim.ui.input({ prompt = 'New branch name❯ ' }, function(branch)
+            branch = vim.trim(branch or '')
+            if branch ~= '' then
+              create(branch)
+            end
+          end)
         end)
       end)
     end)
@@ -83,7 +90,12 @@ local actions = function()
         prompt = 'Worktrees❯ ',
         actions = {
           ['ctrl-x'] = { fn = git_funcs.remove_worktree, reload = true, header = 'delete worktree' },
-          ['ctrl-a'] = { fn = create_worktree, header = 'create worktree' },
+          ['ctrl-a'] = {
+            fn = function()
+              after_fzf_close(create_worktree)
+            end,
+            header = 'create worktree',
+          },
         },
       }
     end,

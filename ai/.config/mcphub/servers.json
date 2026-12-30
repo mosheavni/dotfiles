@@ -1,27 +1,8 @@
 {
   "mcpServers": {
-    "cloudflare-api": {
-      "type": "http",
-      "url": "https://mcp.cloudflare.com/mcp"
-    },
     "excalidraw": {
       "type": "http",
       "url": "https://mcp.excalidraw.com"
-    },
-    "kubernetes": {
-      "args": ["-y", "mcp-server-kubernetes@4.2.5"],
-      "autoApprove": [
-        "explain_resource",
-        "kubectl_describe",
-        "kubectl_get",
-        "kubectl_logs",
-        "list_api_resources",
-        "ping"
-      ],
-      "command": "npx",
-      "env": {
-        "ALLOW_ONLY_NON_DESTRUCTIVE_TOOLS": "true"
-      }
     },
     "playwright": {
       "command": "npx",
