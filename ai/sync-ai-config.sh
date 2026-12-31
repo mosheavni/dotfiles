@@ -7,6 +7,7 @@
 # - Claude settings (settings.shared.json merged into the untracked
 #   ~/.claude/settings.json, which keeps company/machine-local entries)
 # - Skills from external repos (npx skills), installed and updated
+# - Animation skills (their own git clone and installer), installed and updated
 # - Plugins enabled in settings.json, installed when missing
 #
 # Every step is idempotent. Sourcing the script defines the functions without
@@ -33,6 +34,7 @@ readonly SKILLS=(
   "mattpocock/skills:grilling" # grill-me only hands off to it
   "mattpocock/skills:teach"
 )
+readonly ANIMATION_SKILLS_DIR="${HOME}/claude-animation-skills"
 readonly LAST_SYNC_FILE="${HOME}/.cache/ai-sync-stamp"
 
 require_commands() {
@@ -219,6 +221,20 @@ sync_skills() {
   npx -y skills update -g -y
 }
 
+# Not in SKILLS: these need the repo's shared kit/ folder next to them.
+# New skills load in every session until added to skillOverrides in settings.shared.json.
+sync_animation_skills() {
+  local before
+  if [ -d "$ANIMATION_SKILLS_DIR" ]; then
+    before="$(git -C "$ANIMATION_SKILLS_DIR" rev-parse HEAD)"
+    git -C "$ANIMATION_SKILLS_DIR" pull --ff-only --quiet || return 1
+    [ "$before" != "$(git -C "$ANIMATION_SKILLS_DIR" rev-parse HEAD)" ] || return 0
+  else
+    git clone https://github.com/artemnovitckii/claude-animation-skills.git "$ANIMATION_SKILLS_DIR" || return 1
+  fi
+  "${ANIMATION_SKILLS_DIR}/install.sh"
+}
+
 sync_plugins() {
   local installed plugin
   installed="$(claude plugin list --json | jq -r '.[].id')"
@@ -239,6 +255,7 @@ main() {
   sync_all_mcp_servers || true
   sync_settings_into || true
   sync_skills || echo "Warning: skills sync failed" >&2
+  sync_animation_skills || echo "Warning: animation skills sync failed" >&2
   sync_plugins || echo "Warning: plugins sync failed" >&2
   record_last_sync
 }
